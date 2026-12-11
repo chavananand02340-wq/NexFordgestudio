@@ -204,7 +204,7 @@ function boot() {
     section.classList.add("studio-intro", "studio-film");
     // act 1: he is at his desk, building a site; act 2: the camera dives into his monitor;
     // act 3: the monitor becomes the media wall, and the camera pulls back into the studio
-    desk.restart(); identFrom = -1;
+    identFrom = -1;
     desk.g.visible = true;
     desk.g.updateMatrixWorld(true);
     const L = (x, y, z) => desk.toWorld(new Vector3(x, y, z));
@@ -212,18 +212,21 @@ function boot() {
     const tanV = Math.tan(MathUtils.degToRad(camera.fov / 2));
     // fill the frame with a screen; on a phone fit its width instead, so the wordmark is never cut
     const fill = (w, h) => portrait ? (w / (2 * tanV * camera.aspect)) * 1.04 : Math.min(h / (2 * tanV), w / (2 * tanV * camera.aspect)) * 0.96;
-    const dMon = fill(desk.monitor.w, desk.monitor.h);
+    // into the monitor: always fill the frame (on a phone the boom flash hides the crop); the camera stays in front of him
+    const dMon = Math.min(desk.monitor.h / (2 * tanV), desk.monitor.w / (2 * tanV * camera.aspect)) * 0.96;
     const monFill = L(0, desk.monitor.center.y, desk.monitor.center.z - dMon);
     const far = portrait ? 1.3 : 1;
     const face = L(0, 1.22, 0.02);
+    const LAUNCH = 2.75; // the moment he clicks Launch
     shot = { t: 0, keys: [
       { at: 0, pos: L(-0.62 * far, 1.45, 1.2 * far), look: face },
-      { at: 2.9, pos: L(-0.5 * far, 1.42, 1.02 * far), look: face },
-      { at: 3.9, pos: L(-1.7, 1.65, 0.35), look: L(0, 1.15, 0.6) },
-      { at: 4.6, pos: L(0.42, 1.42, -0.5), look: mc },
-      { at: 5.0, pos: L(0.4, 1.3, 0.25), look: mc },
-      { at: 5.7, pos: monFill, look: mc },
+      { at: 1.55, pos: L(-0.52 * far, 1.42, 1.05 * far), look: face },
+      { at: 2.05, pos: L(-1.6, 1.62, 0.3), look: L(0, 1.15, 0.6) },
+      { at: 2.5, pos: L(0.42, 1.42, -0.5), look: mc },
+      { at: LAUNCH + 0.1, pos: L(0.38, 1.36, -0.25), look: mc },
+      { at: LAUNCH + 0.5, pos: monFill, look: mc },
     ] };
+    desk.restart(LAUNCH);
     camPos.copy(shot.keys[0].pos); camLook.copy(face); camGoal.copy(camPos); lookGoal.copy(camLook);
     lights = 0.42; lightsGoal = 0.42;
     P.s.power = 0;
@@ -237,31 +240,37 @@ function boot() {
       host.lookAtWorld(mc);
       host.smile(0.2);
     }
-    at(1.1, () => { if (host) { host.lookAtWorld(camera.position.clone()); host.smile(0.7); } });
-    at(1.4, () => { if (host) { host.sit(1, 0); host.gesture("wave"); } caption("Hi, welcome to NexForge.", 1.9); });
-    at(3.1, () => { if (host) { host.sit(1, 1); host.lookAtWorld(mc); host.smile(0.35); } caption("Let me show you what we build.", 2); });
-    at(3.6, () => { P.s.power = 1; P.draw(); });
-    at(4.7, () => { identFrom = clock; });
-    at(5.75, () => {
-      // the cut: from his monitor to the same picture on the media wall, then pull back into the studio
+    at(0.3, () => { if (host) { host.lookAtWorld(camera.position.clone()); host.smile(0.7); } });
+    at(0.45, () => { if (host) { host.sit(1, 0); host.gesture("wave"); } caption("Hi, welcome to NexForge.", 1.3); });
+    at(1.6, () => { if (host) { host.sit(1, 1); host.lookAtWorld(mc); host.smile(0.35); } });
+    at(1.9, () => { P.s.power = 1; P.draw(); });
+    at(LAUNCH, () => { if (host) host.smile(0.8); });
+    at(LAUNCH + 0.55, () => {
+      // boom: from his monitor to the same picture on the media wall, then a fast pull back into the studio
       desk.g.visible = false;
       lights = 1; lightsGoal = 1;
-      if (host) { host.sit(0, 0, true); host.lookAtWorld(null); host.smile(0.4); }
+      if (host) { host.sit(0, 0, true); host.lookAtWorld(null); host.smile(0.45); }
       const sc = new Vector3(); E.screen.getWorldPosition(sc);
       const pos = sc.clone().add(new Vector3(0, 0, fill(E.SCW, E.SCH)));
       camPos.copy(pos); camLook.copy(sc); camGoal.copy(pos); lookGoal.copy(sc);
       shot = null;
-      P.s.sweep = 0;
-      pull = { t: 0, dur: 3.8, from: pos, look: sc };
+      P.s.flash = 1; P.s.sweep = 0;
+      boom();
+      pull = { t: 0, dur: 2.4, from: pos, look: sc };
     });
-    at(7.2, () => { section.classList.add("studio-ready"); });
-    at(7.6, () => { revealPortals(true); });
-    at(9.0, () => {
+    at(LAUNCH + 1.6, () => { section.classList.add("studio-ready"); });
+    at(LAUNCH + 1.7, () => { revealPortals(true); });
+    at(LAUNCH + 2.9, () => {
       if (host) { host.gesture("present"); host.lookAtWorld(portals[3].g.position.clone().setY(1.2)); }
-      caption("Four rooms. Choose where to begin.", 3);
+      caption("Four rooms. Choose where to begin.", 2.6);
     });
-    at(11, () => { if (host) host.lookAtWorld(null); finishIntro(); });
+    at(LAUNCH + 4.6, () => { if (host) host.lookAtWorld(null); finishIntro(); });
   }
+  // a hot flash over the stage at the cut
+  const boomEl = document.createElement("div");
+  boomEl.className = "studio-boom";
+  canvas.parentElement.appendChild(boomEl);
+  function boom() { boomEl.classList.remove("go"); void boomEl.offsetWidth; boomEl.classList.add("go"); }
   let identFrom = -1;
   if (skipBtn) skipBtn.addEventListener("click", () => { finishIntro(); quiet(); });
 
@@ -406,6 +415,7 @@ function boot() {
     if (P.s.sweep >= 0) { P.s.sweep += dt * 0.6; if (P.s.sweep > 1.05) P.s.sweep = -1; }
     P.s.focusV += (focusGoal - P.s.focusV) * Math.min(1, dt * 6);
     P.s.t += dt;
+    if (!entering && !returning && P.s.flash > 0) P.s.flash = Math.max(0, P.s.flash - dt * 1.1);
     E.setScreenGlow(P.s.power * lights, P.s.focusV * 0.6 + P.s.flash);
     screenClock += dt;
     if (screenClock > 1 / 24) { screenClock = 0; P.draw(); }

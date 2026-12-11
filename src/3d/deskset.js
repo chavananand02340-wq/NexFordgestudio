@@ -78,7 +78,7 @@ export function buildDeskSet({ screenCanvas, aspect }) {
   // monitor picture: a site being built in a design tool, then the NexForge ident (the big wall's own frame)
   const x = c.getContext("2d");
   const W = c.width, H = c.height;
-  let t = 0, ident = 0;
+  let t = 0, ident = 0, launchAt = 99;
   function drawUI() {
     x.fillStyle = "#1a1917"; x.fillRect(0, 0, W, H);
     x.fillStyle = "#232220"; x.fillRect(0, 0, W, 40); x.fillRect(0, 40, 170, H); x.fillRect(W - 190, 40, 190, H);
@@ -88,18 +88,24 @@ export function buildDeskSet({ screenCanvas, aspect }) {
     // artboard, assembling over time
     const ax = 200, ay = 64, aw = W - 420, ah = H - 96;
     x.fillStyle = "#F4EFE6"; x.fillRect(ax, ay, aw, ah);
-    const k = (n) => Math.min(1, Math.max(0, t * 0.9 - n));
+    const k = (n) => Math.min(1, Math.max(0, t * 2.2 - n));
     x.globalAlpha = k(0); x.fillStyle = "#11100F"; x.fillRect(ax + 30, ay + 22, 90, 12); x.fillRect(ax + aw - 160, ay + 22, 130, 12);
     x.globalAlpha = k(0.4); x.font = "800 62px Archivo, Arial, sans-serif"; x.fillText("Your idea,", ax + 30, ay + 120);
     x.globalAlpha = k(0.9); x.fillText("forged.", ax + 30, ay + 182);
-    x.globalAlpha = k(1.4); x.fillStyle = "#FF6A3D"; roundRect(x, ax + 30, ay + 210, 160, 44, 22); x.fill();
+    // the launch button: the cursor clicks it and the screen bursts
+    const bx = ax + 30, by = ay + 210, bw = 170, bh = 46;
+    const pressed = t > launchAt && t < launchAt + 0.18;
+    x.globalAlpha = k(1.4); x.fillStyle = pressed ? "#d94f25" : "#FF6A3D"; roundRect(x, bx + (pressed ? 3 : 0), by + (pressed ? 2 : 0), bw - (pressed ? 6 : 0), bh - (pressed ? 4 : 0), 23); x.fill();
+    x.fillStyle = "#11100F"; x.font = "700 20px Archivo, Arial, sans-serif"; x.fillText("Launch  \u21B5", bx + 34, by + 30);
     x.globalAlpha = k(1.9); x.fillStyle = "#d9d2c6"; for (let i = 0; i < 3; i++) x.fillRect(ax + 30 + i * ((aw - 60) / 3), ay + 280, (aw - 60) / 3 - 14, ah - 300);
     x.globalAlpha = 1;
     // selection box follows the newest block
     const sy = t < 1.3 ? ay + 70 : t < 2 ? ay + 205 : ay + 275;
     x.strokeStyle = "#FF6A3D"; x.lineWidth = 2; x.strokeRect(ax + 24, sy, t < 2 ? 330 : aw - 48, t < 1.3 ? 130 : t < 2 ? 56 : ah - 290);
     // cursor
-    const cx = ax + 200 + Math.sin(t * 1.7) * 120, cy = ay + 160 + Math.cos(t * 1.3) * 80;
+    let cx = ax + 260 + Math.sin(t * 2.4) * 120, cy = ay + 150 + Math.cos(t * 1.9) * 70;
+    const go = Math.min(1, Math.max(0, (t - (launchAt - 0.7)) / 0.6));
+    if (go > 0) { const e = go * go * (3 - 2 * go); cx += (bx + 120 - cx) * e; cy += (by + 26 - cy) * e; }
     x.fillStyle = "#11100F"; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + 14, cy + 34); x.lineTo(cx + 20, cy + 20); x.lineTo(cx + 34, cy + 16); x.closePath(); x.fill();
     // inspector swatches
     ["#11100F", "#1B1A19", "#F4EFE6", "#A8A49E", "#FF6A3D"].forEach((col, i) => { x.fillStyle = col; roundRect(x, W - 172 + i * 32, 70, 24, 24, 5); x.fill(); });
@@ -107,11 +113,20 @@ export function buildDeskSet({ screenCanvas, aspect }) {
   }
   function update(dt) {
     t += dt;
+    if (t > launchAt + 0.06) ident = Math.min(1, (t - launchAt - 0.06) / 0.22);
     if (ident < 1) drawUI();
     if (ident > 0) {
       x.globalAlpha = ident;
       x.drawImage(screenCanvas, 0, 0, W, H);
       x.globalAlpha = 1;
+    }
+    // the burst: a hot orange-white bloom from the button
+    const bt = t - launchAt;
+    if (bt > 0 && bt < 0.6) {
+      const r = (bt / 0.6) * W * 1.3, a = 1 - bt / 0.6;
+      const gr = x.createRadialGradient(240, H * 0.55, 0, 240, H * 0.55, r);
+      gr.addColorStop(0, `rgba(255,244,230,${a})`); gr.addColorStop(0.35, `rgba(255,106,61,${a * 0.85})`); gr.addColorStop(1, "rgba(255,106,61,0)");
+      x.fillStyle = gr; x.fillRect(0, 0, W, H);
     }
     tex.needsUpdate = true;
   }
@@ -120,7 +135,7 @@ export function buildDeskSet({ screenCanvas, aspect }) {
   return {
     g, update,
     setIdent(v) { ident = v; },
-    restart() { t = 0; ident = 0; },
+    restart(at = 99) { t = 0; ident = 0; launchAt = at; },
     monitor: { center: new Vector3(0, MY, DZ + 0.3 - 0.0135), w: MW, h: MH },
     toWorld,
   };

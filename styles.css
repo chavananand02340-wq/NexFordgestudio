@@ -1396,6 +1396,10 @@ body.is-leaving main, body.is-leaving .foot { transform-origin: 50% 30vh; animat
 
 /* What each room holds: shown on the phone cards (the desktop labels stay compact) */
 .dest-pv { display: none; }
+.studio-boom { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(70% 60% at 50% 45%, rgba(255, 246, 236, .95), rgba(255, 106, 61, .7) 45%, rgba(17, 16, 15, 0) 80%); }
+.studio-boom.go { animation: nf-boom .7s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes nf-boom { 0% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.6); } }
+@media (prefers-reduced-motion: reduce) { .studio-boom.go { animation: none; } }
 .room-tag { position: absolute; left: 0; top: 0; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border-radius: 99px; background: rgba(17, 16, 15, .82); border: 1px solid rgba(244, 239, 230, .14); color: #F4EFE6; font-size: .72rem; font-weight: 600; white-space: nowrap; text-decoration: none; opacity: 0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .7); }
 .room-tag b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #FF6A3D; color: #11100F; font-size: .6rem; }
 .studio.is-entering .room-tag { opacity: 0 !important; }
