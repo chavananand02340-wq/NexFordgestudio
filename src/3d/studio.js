@@ -3,7 +3,7 @@
 // cinematic portal transitions into each destination, plus the pull-back when a visitor returns.
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Vector2, Vector3, Raycaster, Fog, Color, PMREMGenerator, Mesh, CircleGeometry, MeshBasicMaterial,
-  ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap, MathUtils,
+  ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap, MathUtils, SpotLight,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildEnvironment, screenPainter } from "./env.js";
@@ -53,6 +53,16 @@ function boot() {
   portals.forEach((p) => scene.add(p.g));
   const hitList = portals.map((p) => p.hit);
   portals.forEach((p) => { p.label = section.querySelector(`.dest[data-dest="${p.key}"]`); });
+  // phones: a name tag in front of each room, so the scene itself says what every room holds
+  const stageEl = canvas.parentElement;
+  portals.forEach((p) => {
+    const d = PORTALS.find((x) => x.key === p.key);
+    const t = document.createElement("a");
+    t.className = "room-tag"; t.href = d.url; t.tabIndex = -1; t.setAttribute("aria-hidden", "true");
+    t.innerHTML = `<b>${d.n}</b>${d.sub}`;
+    t.addEventListener("click", (e) => { e.preventDefault(); if (phase !== "ready") finishIntro(); enter(p.key); });
+    stageEl.appendChild(t); p.tag = t;
+  });
 
   // soft contact shadow under the host on devices without shadow maps
   const blobTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(0,0,0,.55)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -71,7 +81,7 @@ function boot() {
     E.resizeReflector(w * dpr, h * dpr);
     const a = w / h;
     camera.aspect = a;
-    portrait = a < 1.05;
+    portrait = a < 1.05 || mobileUI.matches;
     section.classList.toggle("is-portrait", portrait);
     let pos;
     if (portrait) {
@@ -83,6 +93,12 @@ function boot() {
       hostSpot.set(0, 0.09, -1.45); // forward, between the front rooms, so he reads larger than the rooms behind him
       // a horseshoe round the host: two rooms behind his shoulders, two in front of him, none hiding another
       pos = [[-1.22, -3.55, 1.0], [1.22, -3.55, 1.0], [-1.72, -0.85, 1.0], [1.72, -0.85, 1.0]]; // back row 01 02, front row 03 04, like the cards below
+      // never crop the front rooms: pull back until their plinths fit the width of the stage
+      const halfH = Math.tan(MathUtils.degToRad(camera.fov / 2)) * a;
+      const need = 2.3 / halfH; // front plinth edge (1.72 + 0.6) plus a little air
+      const dz = wideCam.z - (-0.85), dy = wideCam.y - 0.4;
+      const len = Math.hypot(dz, dy);
+      if (len < need) { const k = need / len; wideCam.z = -0.85 + dz * k; wideCam.y = 0.4 + dy * k; }
       viewShift = 0;
     } else {
       // wide: the display is the focal point, the host on the dais, portals in a shallow arc either side
@@ -431,6 +447,19 @@ function boot() {
       p.label.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + 10).toFixed(1)}px, 0) translate(-50%, 0)`;
       p.label.style.opacity = entering ? 0 : Math.min(1, p.appear * 1.3).toFixed(2);
     });
+    portals.forEach((p) => {
+      if (!p.tag) return;
+      if (!labelsStatic) { p.tag.style.opacity = 0; p.tag.style.pointerEvents = "none"; return; }
+      const back = p.g.position.z < -2; // back-row rooms: tag above the arch, clear of the host
+      if (back) proj.set(0, 1.9, 0); else proj.set(0, 0.02, 0.62);
+      proj.applyMatrix4(p.g.matrixWorld);
+      proj.project(camera);
+      const x = (proj.x * 0.5 + 0.5) * w, y = (-proj.y * 0.5 + 0.5) * h;
+      p.tag.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, ${back ? "-100%" : "-30%"})`;
+      const o = entering || phase !== "ready" ? Math.max(0, p.appear - 0.6) * 2.5 : 1;
+      p.tag.style.opacity = (entering ? 0 : Math.min(1, o)).toFixed(2);
+      p.tag.style.pointerEvents = phase === "ready" && !entering ? "auto" : "none";
+    });
     if (host && say && !labelsStatic) {
       proj.copy(host.headPosition());
       proj.y += 0.05;
@@ -460,6 +489,12 @@ function boot() {
       g.root.rotation.y = hostFace;
       g.setBase("idle", 0);
       scene.add(g.root);
+      // portrait lighting that travels with him: a soft warm key from the front-left and a cool rim behind
+      const keyL = new SpotLight(0xffe4cc, 9, 7, 0.42, 0.9, 1.6);
+      keyL.position.set(-1.1, 2.4, 2.1); keyL.target.position.set(0, 1.45, 0);
+      const rimL = new SpotLight(0xcfd8ff, 7, 6, 0.5, 0.8, 1.6);
+      rimL.position.set(1.2, 2.6, -1.6); rimL.target.position.set(0, 1.35, 0);
+      g.root.add(keyL, keyL.target, rimL, rimL.target);
       if (phase === "ready") { g.look.on = true; g.smile(0.25); }
       return g;
     })

@@ -450,6 +450,46 @@ const xEnd = (title, primary = ["/start-project", "Start a project"]) => `<secti
   </div>
 </section>`;
 
+
+// ---------- Home: what each room holds, visible without a click ----------
+const shown = work.filter((w) => w.shots && w.shots.mobile);
+const roomPreview = {
+  work: `<span class="pv-phones">${shown.slice(0, 3).map((w) => `<img src="/${esc(w.shots.mobile)}" alt="" width="90" height="155" loading="lazy" decoding="async">`).join("")}</span><span class="pv-note">${work.length} real projects</span>`,
+  services: `<span class="pv-chips">${["Websites", "Software", "Social", "Branding"].map((t) => `<i>${t}</i>`).join("")}</span>`,
+  process: `<span class="pv-steps">${["Talk", "Quote", "Build", "Launch"].map((t, i) => `<i><b>${i + 1}</b>${t}</i>`).join("")}</span>`,
+  start: `<span class="pv-chat"><i>Hi NexForge, I need a website for my shop.</i><em>WhatsApp brief · 2 min</em></span>`,
+};
+
+// A rail of real projects right under the studio, so the work is seen without entering a room.
+function recentWork() {
+  return `<section class="rw" id="recent-work" aria-labelledby="rw-h">
+  <div class="wrap rw-top">
+    <div>
+      <p class="x-k">(The showroom) Real work, live today</p>
+      <h2 class="rw-t" id="rw-h">Sites we built for <em>real businesses.</em></h2>
+    </div>
+    <a class="rw-all" href="/work" data-tx>See all ${work.length} projects <span aria-hidden="true">&rarr;</span></a>
+  </div>
+  <ul class="rw-track" role="list">
+${shown
+  .map(
+    (w) => `    <li class="rw-card">
+      <a href="${esc(w.url)}" target="_blank" rel="noopener">
+        <span class="rw-shot"><img src="/${esc(w.shots.mobile)}" alt="${esc(w.name)} website on a phone" width="540" height="929" loading="lazy" decoding="async"></span>
+        <span class="rw-meta">
+          <span class="rw-cat">${esc(w.category)}</span>
+          <span class="rw-name">${esc(w.name)}</span>
+          ${w.tags ? `<span class="rw-tags">${w.tags.map((t) => `<i>${esc(t)}</i>`).join("")}</span>` : ""}
+          <span class="rw-go">${esc(domain(w.url))}${extIcon}</span>
+        </span>
+      </a>
+    </li>`
+  )
+  .join("\n")}
+  </ul>
+</section>`;
+}
+
 // ---------- Home: the studio ----------
 const home = layout({
   path: "/",
@@ -475,10 +515,12 @@ const home = layout({
     <p class="studio-hint"><span class="hint-d">Choose a room to step inside</span><span class="hint-m">Tap a room to step inside</span></p>
   </div>
   <nav class="dests" aria-label="Explore the studio">
-${DESTS5.map(([k, href, t, sub], i) => `    <a class="dest dest-${k}" data-dest="${k}" href="${href}"><small>${pad(i + 1)} · ${sub}</small><strong>${t}</strong></a>`).join("\n")}
+${DESTS5.map(([k, href, t, sub], i) => `    <a class="dest dest-${k}" data-dest="${k}" href="${href}"><span class="dest-pv" aria-hidden="true">${roomPreview[k]}</span><small>${pad(i + 1)} · ${sub}</small><strong>${t}</strong></a>`).join("\n")}
   </nav>
   <a class="studio-scroll" href="#directory"><span>Or go straight there</span><i aria-hidden="true"></i></a>
 </section>
+
+${recentWork()}
 
 <section class="x-dir" id="directory" aria-labelledby="dir-h">
   <div class="wrap">

@@ -4,7 +4,7 @@
 // baked into the file: idle, walk, agree, headShake, wave, welcome, present, point.
 // On top of the clips this controller layers the things that make him feel alive: breathing, blinking,
 // eye saccades, head and eye tracking, and a smile.
-import { AnimationMixer, LoopOnce, MathUtils, Vector3, Quaternion, Euler, Object3D } from "three";
+import { AnimationMixer, LoopOnce, MathUtils, Vector3, Quaternion, Euler, Object3D, MeshPhysicalMaterial, Color, Mesh, PlaneGeometry, MeshBasicMaterial, CanvasTexture, SRGBColorSpace } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const ONCE = ["agree", "headShake", "wave", "welcome", "present", "point"];
@@ -22,15 +22,14 @@ export async function loadCharacter(url, { shadows = false, scale = 1 } = {}) {
     o.castShadow = shadows;
     o.receiveShadow = false;
     o.frustumCulled = false;
-    const m = o.material;
-    if (m) {
-      m.envMapIntensity = 0.9;
-      if (/Skin|Body/.test(m.name)) { m.roughness = 0.62; }
-      if (/Eye/.test(m.name)) { m.roughness = 0.08; m.envMapIntensity = 1.4; }
-      if (/Outfit_Top|Outfit_Bottom/.test(m.name)) { m.envMapIntensity = 0.55; }
-    }
+    if (o.material) o.material = realMaterial(o.material);
     if (o.morphTargetDictionary && o.morphTargetDictionary.mouthSmile !== undefined) morphs.push(o);
   });
+
+  // a soft contact shadow under his feet: grounds him on phones, where real shadows are off
+  const blob = new Mesh(new PlaneGeometry(1.1, 0.8), new MeshBasicMaterial({ map: contactTex(), transparent: true, depthWrite: false, opacity: 0.85 }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.004; blob.renderOrder = 1;
+  root.add(blob);
 
   const bones = {};
   model.traverse((o) => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, "")] = o; });
@@ -180,4 +179,37 @@ export function turnTo(ch, targetY, dt, rate = 5) {
   const d = MathUtils.euclideanModulo(targetY - ch.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
   ch.root.rotation.y += d * Math.min(1, dt * rate);
   return Math.abs(d) < 0.02;
+}
+
+// Physically based materials: skin with a soft sheen (reads as skin, not plastic), wool-like cloth, glossy eyes.
+function realMaterial(m) {
+  const n = m.name || "";
+  const p = new MeshPhysicalMaterial({
+    name: n, map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap,
+    color: m.color, roughness: m.roughness, metalness: 0, transparent: m.transparent, side: m.side,
+    alphaTest: m.alphaTest, envMapIntensity: 0.85,
+  });
+  if (m.normalMap) p.normalScale.copy(m.normalScale);
+  if (/Skin|Body/.test(n)) {
+    Object.assign(p, { roughness: 0.5, specularIntensity: 0.5, sheen: 0.18, sheenRoughness: 0.45, envMapIntensity: 0.9 });
+    p.sheenColor = new Color(0xd88a72); // a warm scatter at grazing angles, like light through skin
+  } else if (/Eye/.test(n)) {
+    Object.assign(p, { roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.3 });
+  } else if (/Teeth/.test(n)) {
+    Object.assign(p, { roughness: 0.35, envMapIntensity: 0.5 });
+  } else if (/Outfit|Headwear/.test(n)) {
+    Object.assign(p, { roughness: Math.max(0.72, m.roughness), sheen: 0.55, sheenRoughness: 0.8, envMapIntensity: 0.5, specularIntensity: 0.35 });
+    p.sheenColor = new Color(/Footwear/.test(n) ? 0x8a8780 : 0x5c5a54); // fabric fuzz catching the light
+  }
+  m.dispose();
+  return p;
+}
+
+function contactTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const r = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  r.addColorStop(0, "rgba(0,0,0,0.7)"); r.addColorStop(0.45, "rgba(0,0,0,0.35)"); r.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
