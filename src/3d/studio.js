@@ -78,11 +78,11 @@ function boot() {
       // phone: the display on top, the host centre stage, the four portals as a framed 2 x 2 around him
       camera.fov = 40;
       const tall = MathUtils.clamp((1.05 - a) / 0.45, 0, 1);
-      wideCam.set(0, 3.5 + tall * 0.4, 6.7 + tall * 1.3);
+      wideCam.set(0, 3.2 + tall * 0.4, 7.2 + tall * 1.2);
       wideLook.set(0, 1.38 + tall * 0.15, -1.9);
       hostSpot.set(0, 0.09, -2.0);
       // a horseshoe round the host: two rooms behind his shoulders, two in front of him, none hiding another
-      pos = [[-2.2, -3.3, 0.92], [-1.12, -0.3, 0.92], [1.12, -0.3, 0.92], [2.2, -3.3, 0.92]];
+      pos = [[-1.22, -3.55, 1.0], [1.22, -3.55, 1.0], [-1.72, -0.85, 1.0], [1.72, -0.85, 1.0]]; // back row 01 02, front row 03 04, like the cards below
       viewShift = 0;
     } else {
       // wide: the display is the focal point, the host on the dais, portals in a shallow arc either side
@@ -95,7 +95,6 @@ function boot() {
       viewShift = 0.045 + wide * 0.02; // frame the display slightly right of centre, clear of the headline
       pos = [[-ox, -1.25, 1], [-sx, -0.25, 1], [sx, -0.25, 1], [ox, -1.25, 1]];
     }
-    E.sign.visible = !portrait;
     portals.forEach((p, i) => {
       p.g.position.set(pos[i][0], 0, pos[i][1]);
       p.baseScale = pos[i][2];
@@ -103,7 +102,7 @@ function boot() {
       p.g.rotation.y = Math.atan2(wideCam.x - pos[i][0], wideCam.z - pos[i][1]) * 0.85;
     });
     hostFace = Math.atan2(wideCam.x - hostSpot.x, wideCam.z - hostSpot.z);
-    if (!entering && !returning) { camGoal.copy(wideCam); lookGoal.copy(wideLook); if (camIntro >= 1) { camPos.copy(camGoal); camLook.copy(lookGoal); } }
+    if (!entering && !returning && phase !== "intro") { camGoal.copy(wideCam); lookGoal.copy(wideLook); if (camIntro >= 1) { camPos.copy(camGoal); camLook.copy(lookGoal); } }
     camera.updateProjectionMatrix();
     if (host && !walking) host.root.position.copy(hostSpot);
     labelsStatic = mobileUI.matches;
@@ -126,7 +125,7 @@ function boot() {
   /* ---------------- State ---------------- */
   let host = null, walking = null, phase = "dark", clock = 0, t = 0;
   let lights = 0, lightsGoal = 0, camIntro = 1;
-  let entering = null, returning = null, onArrive = null;
+  let entering = null, returning = null, onArrive = null, pull = null;
   let hovered = null;
   const timers = [];
   const at = (sec, fn) => timers.push({ sec, fn, done: false });
@@ -147,6 +146,8 @@ function boot() {
 
   function finishIntro() {
     onArrive = null;
+    pull = null;
+    camGoal.copy(wideCam); lookGoal.copy(wideLook);
     sessionStorage.setItem("nf_intro", "done");
     if (skipBtn) skipBtn.hidden = true;
     lightsGoal = 1; lights = Math.max(lights, 0.98);
@@ -169,37 +170,41 @@ function boot() {
   }
 
   // the opening: camera enters the studio, lights come up, the host walks in, greets, presents the rooms
+  // The opening: a close-up of the host, who greets the visitor; then the camera pulls back through the studio
+  // to reveal the media wall behind him, the rooms rise one by one and he presents them.
   function startIntro() {
     phase = "intro";
-    camIntro = 0;
     clock = 0;
+    camIntro = 1;
     section.classList.add("studio-intro");
-    at(0.2, () => { lightsGoal = 1; });
-    at(0.9, () => { P.s.power = 0.02; P.s.sweep = 0; });
-    at(1.3, () => {
-      if (!host) return;
+    const head = hostSpot.clone().add(new Vector3(0, 1.58, 0));
+    const toCam = new Vector3().subVectors(wideCam, hostSpot).setY(0).normalize();
+    const close = head.clone().addScaledVector(toCam, portrait ? 1.6 : 1.45).add(new Vector3(0, 0.04, 0));
+    const closeLook = head.clone().add(new Vector3(0, portrait ? -0.2 : -0.03, 0));
+    camPos.copy(close); camGoal.copy(close); camLook.copy(closeLook); lookGoal.copy(closeLook);
+    lights = 0.55; lightsGoal = 0.7;
+    if (host) {
       host.root.visible = true;
-      const from = new Vector3(hostSpot.x - (portrait ? 2.8 : 3.6), 0.0, hostSpot.z + 1.1);
-      walking = walkTo(host, from, hostSpot, 1.15);
+      host.root.position.copy(hostSpot);
+      host.root.rotation.y = hostFace;
+      host.setBase("idle", 0);
+      host.look.on = true;
+      host.smile(0.35);
+    }
+    at(0.6, () => { if (host) { host.smile(0.7); host.gesture("wave"); } caption("Hi, welcome to NexForge.", 2.4); });
+    at(2.6, () => {
+      // pull back and reveal the studio
+      lightsGoal = 1;
+      P.s.power = Math.max(P.s.power, 0.02); P.s.sweep = 0;
+      pull = { t: 0, dur: 3.6, from: camPos.clone(), look: camLook.clone() };
     });
-    // everything after the walk is timed from the moment he arrives, so the greeting never starts mid-stride
-    const greet = (t0) => {
-      at(t0, () => {
-        if (!host) return;
-        host.look.on = true; host.lookAtWorld(null); host.smile(0.6);
-        host.gesture("welcome");
-        caption("Welcome to NexForge Studio.", 2.6);
-        section.classList.add("studio-ready");
-      });
-      at(t0 + 1.8, () => { revealPortals(true); });
-      at(t0 + 3.0, () => {
-        if (host) { host.gesture("present"); host.lookAtWorld(portals[3].g.position.clone().setY(1.2)); }
-        caption("Four rooms. Choose where to begin.", 3.4);
-      });
-      at(t0 + 4.8, () => { if (host) host.lookAtWorld(null); finishIntro(); });
-    };
-    onArrive = () => greet(clock + 0.7);
-    at(9, () => { if (!walking && onArrive) { onArrive = null; if (host) { host.root.visible = true; host.root.position.copy(hostSpot); host.root.rotation.y = hostFace; } greet(clock); } }); // host arrived late or not at all: carry on
+    at(4.4, () => { section.classList.add("studio-ready"); });
+    at(5.2, () => { revealPortals(true); });
+    at(6.6, () => {
+      if (host) { host.gesture("present"); host.lookAtWorld(portals[3].g.position.clone().setY(1.2)); }
+      caption("Four rooms. Choose where to begin.", 3.2);
+    });
+    at(8.6, () => { if (host) host.lookAtWorld(null); finishIntro(); });
   }
   if (skipBtn) skipBtn.addEventListener("click", () => { finishIntro(); quiet(); });
 
@@ -388,15 +393,26 @@ function boot() {
     const ci = 1 - Math.pow(1 - camIntro, 3);
     const par = reduce || entering || returning || phase !== "ready" ? 0 : 1;
     const speed = entering ? 3.4 : returning ? 1.7 : 2.2;
-    camPos.lerp(camGoal, Math.min(1, dt * speed));
-    camLook.lerp(lookGoal, Math.min(1, dt * (entering ? 3.2 : 2.6)));
+    if (pull) {
+      pull.t += dt;
+      const k = MathUtils.smootherstep(Math.min(1, pull.t / pull.dur), 0, 1);
+      camPos.lerpVectors(pull.from, wideCam, k);
+      // rise a little on the way out, like a crane
+      camPos.y += Math.sin(k * Math.PI) * 0.35;
+      camLook.lerpVectors(pull.look, wideLook, k);
+      camGoal.copy(camPos); lookGoal.copy(camLook);
+      if (k >= 1) { camGoal.copy(wideCam); lookGoal.copy(wideLook); pull = null; }
+    } else {
+      camPos.lerp(camGoal, Math.min(1, dt * speed));
+      camLook.lerp(lookGoal, Math.min(1, dt * (entering ? 3.2 : 2.6)));
+    }
     camera.position.set(
       camPos.x + pointer.x * 0.35 * par,
       camPos.y + pointer.y * 0.15 * par + (1 - ci) * 1.2,
       camPos.z + (1 - ci) * 6.5
     );
     camera.lookAt(camLook.x, camLook.y + (1 - ci) * 0.4, camLook.z);
-    const vs = entering ? 0 : viewShift;
+    const vs = entering || phase !== "ready" ? (pull ? viewShift * MathUtils.smoothstep(pull.t / pull.dur, 0.4, 1) : 0) : viewShift;
     viewShiftNow += (vs - viewShiftNow) * Math.min(1, dt * 2.5);
     const cw = canvas.clientWidth, chh = canvas.clientHeight;
     if (Math.abs(viewShiftNow) > 0.0005) camera.setViewOffset(cw, chh, -viewShiftNow * cw, 0, cw, chh); else camera.clearViewOffset();
@@ -439,7 +455,7 @@ function boot() {
   const hostReady = loadCharacter("/models/host.glb", { shadows: !lite })
     .then((g) => {
       host = g;
-      g.root.visible = phase === "ready";
+      g.root.visible = phase === "ready" || phase === "intro";
       g.root.position.copy(hostSpot);
       g.root.rotation.y = hostFace;
       g.setBase("idle", 0);
@@ -484,10 +500,8 @@ function boot() {
       setTimeout(() => { if (host && !entering) { host.gesture("wave"); host.smile(0.55); caption("Welcome back. Where to?", 2.6); } }, 600);
     }
   } else {
-    Promise.race([hostReady, new Promise((r) => setTimeout(r, 3500))]).then(() => {
-      if (host) host.root.visible = false;
-      startIntro();
-    });
+    // the intro opens on the host, so give him time to arrive (he is preloaded with the page)
+    Promise.race([hostReady, new Promise((r) => setTimeout(r, 9000))]).then(() => startIntro());
   }
   play();
 

@@ -99,7 +99,6 @@ export function buildEnvironment({ scene, renderer, lite }) {
   });
   const signMesh = new Mesh(new PlaneGeometry(3.2, 0.3), new MeshBasicMaterial({ map: sign, transparent: true, opacity: 0.7, depthWrite: false }));
   signMesh.position.set(0, BAY.y0 + BAY.h + 0.55, WZ + 0.01);
-  wall.add(signMesh);
   env.add(wall);
 
   /* ---------- The screen: a cinematic display set into the bay ---------- */
@@ -204,7 +203,10 @@ export function buildEnvironment({ scene, renderer, lite }) {
   screenLight.position.set(0, 2.6, WZ + 1.4);
   const fill = new PointLight(0xfff1e2, 0, 12, 2);
   fill.position.set(1.5, 4.2, 5);
-  env.add(hemi, key, key.target, rim, cool, screenLight, fill);
+  // soft frontal light so the portals read clearly on small screens
+  const front = new DirectionalLight(0xfff0e2, 0);
+  front.position.set(0.5, 4, 9);
+  env.add(hemi, key, key.target, rim, cool, screenLight, fill, front);
 
   const state = { lights: 0, coves: 0 };
   function setLights(v) {
@@ -214,14 +216,14 @@ export function buildEnvironment({ scene, renderer, lite }) {
     rim.intensity = v * 1.4;
     cool.intensity = v * 0.35;
     fill.intensity = v * 1.3;
-    M.cove.color.setRGB(0.62 * v, 0.5 * v, 0.38 * v);
+    front.intensity = v * (lite ? 1.1 : 0.6);
+    M.cove.color.setRGB(0.42 * v, 0.33 * v, 0.24 * v);
     M.coveOr.opacity = 0.75 * v;
-    signMesh.material.opacity = 0.65 * v;
     frames.children.forEach((c) => { if (c.material && c.material.blending === AdditiveBlending) c.material.opacity = 0.3 * v; });
   }
   function setScreenGlow(power, accent = 0) {
     screenLight.intensity = power * (5 + accent * 10);
-    spillSprite.material.opacity = power * (0.16 + accent * 0.25);
+    spillSprite.material.opacity = power * (0.3 + accent * 0.25);
     floorPool.material.opacity = power * (0.12 + accent * 0.2);
   }
   setLights(0);
@@ -246,54 +248,76 @@ export function screenPainter(canvas, tex) {
     g.globalAlpha = 1;
     g.fillStyle = "#070706"; g.fillRect(0, 0, W, H);
     if (s.power <= 0.001) { tex.needsUpdate = true; return; }
-    g.globalAlpha = Math.min(1, s.power);
+    const pw = Math.min(1, s.power);
+    g.globalAlpha = pw;
+    // deep charcoal with a warm horizon glow that slowly breathes
     const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#161513"); bg.addColorStop(1, "#0e0d0c");
+    bg.addColorStop(0, "#121110"); bg.addColorStop(1, "#0b0a09");
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
-
-    // slow generative contour field: the "forge" of ideas
-    g.lineWidth = 1.4;
-    for (let i = 0; i < 22; i++) {
-      const y0 = H * (0.18 + i * 0.03);
-      g.strokeStyle = i === 11 ? `rgba(255,106,61,${0.55 + s.flash * 0.3})` : `rgba(244,239,230,${0.035 + (i % 4 === 0 ? 0.03 : 0)})`;
-      g.lineWidth = i === 11 ? 2.2 : 1.2;
+    const br = 0.85 + Math.sin(t * 0.6) * 0.15;
+    const hz = g.createRadialGradient(W / 2, H * 1.05, 20, W / 2, H * 1.05, W * 0.62);
+    hz.addColorStop(0, `rgba(255,128,80,${0.55 * br + s.flash * 0.3})`);
+    hz.addColorStop(0.35, `rgba(255,106,61,${0.18 * br})`);
+    hz.addColorStop(1, "rgba(255,106,61,0)");
+    g.fillStyle = hz; g.fillRect(0, 0, W, H);
+    // soft light beams sweeping slowly across
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 3; i++) {
+      const cx = W * (0.5 + Math.sin(t * 0.13 + i * 2.1) * 0.35);
+      g.save(); g.translate(cx, H * 1.1); g.rotate(-0.5 + i * 0.5 + Math.sin(t * 0.2 + i) * 0.12);
+      const bm = g.createLinearGradient(-90, 0, 90, 0);
+      bm.addColorStop(0, "rgba(255,220,190,0)"); bm.addColorStop(0.5, `rgba(255,214,186,${0.05 * pw})`); bm.addColorStop(1, "rgba(255,220,190,0)");
+      g.fillStyle = bm; g.fillRect(-90, -H * 1.6, 180, H * 1.6);
+      g.restore();
+    }
+    g.globalCompositeOperation = "source-over";
+    // flowing contour field
+    for (let i = 0; i < 18; i++) {
+      const y0 = H * (0.52 + i * 0.026);
+      const or = i === 6 || i === 12;
+      g.strokeStyle = or ? `rgba(255,106,61,${0.5 + s.flash * 0.3})` : `rgba(244,239,230,${0.05 + (i % 3 === 0 ? 0.03 : 0)})`;
+      g.lineWidth = or ? 2 : 1.2;
       g.beginPath();
-      for (let x = 0; x <= W; x += 20) {
-        const y = y0 + Math.sin(x * 0.004 + t * 0.35 + i * 0.4) * 38 + Math.sin(x * 0.011 - t * 0.22 + i) * 14 + Math.cos(i * 0.7 + t * 0.15) * 20;
+      for (let x = 0; x <= W; x += 16) {
+        const y = y0 + Math.sin(x * 0.0035 + t * 0.32 + i * 0.35) * 30 + Math.sin(x * 0.009 - t * 0.2 + i) * 10;
         x ? g.lineTo(x, y) : g.moveTo(x, y);
       }
       g.stroke();
     }
-    // vignette
-    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.7)");
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, W * 0.72);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.65)");
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
-
     // frame marks
-    g.strokeStyle = "rgba(244,239,230,.28)"; g.lineWidth = 2;
-    for (const [x, y, dx, dy] of [[48, 48, 1, 1], [W - 48, 48, -1, 1], [48, H - 48, 1, -1], [W - 48, H - 48, -1, -1]]) {
-      g.beginPath(); g.moveTo(x, y + dy * 30); g.lineTo(x, y); g.lineTo(x + dx * 30, y); g.stroke();
+    g.strokeStyle = "rgba(244,239,230,.3)"; g.lineWidth = 2;
+    for (const [x, y, dx, dy] of [[52, 52, 1, 1], [W - 52, 52, -1, 1], [52, H - 52, 1, -1], [W - 52, H - 52, -1, -1]]) {
+      g.beginPath(); g.moveTo(x, y + dy * 34); g.lineTo(x, y); g.lineTo(x + dx * 34, y); g.stroke();
     }
-    g.fillStyle = "rgba(244,239,230,.42)";
-    g.font = "500 22px Archivo, Arial, sans-serif";
-    g.textAlign = "left"; g.fillText("NEXFORGE / STUDIO", 90, 98);
-    g.textAlign = "right"; g.fillText("NASHIK, INDIA", W - 90, 98);
 
-    g.textAlign = "center";
+    g.textAlign = "center"; g.textBaseline = "alphabetic";
     const fv = s.focusV;
-    // identity
     if (fv < 0.99) {
-      g.globalAlpha = Math.min(1, s.power) * (1 - fv);
-      if (logo.complete && logo.naturalWidth) g.drawImage(logo, W / 2 - 70, H / 2 - 190, 140, 140);
-      g.fillStyle = "#F4EFE6";
-      g.font = "800 104px Archivo, Arial, sans-serif";
-      g.fillText("NEXFORGE STUDIO", W / 2, H / 2 + 62);
-      g.fillStyle = "#A8A49E";
-      g.font = "500 28px Archivo, Arial, sans-serif";
-      g.fillText("WEBSITES  ·  SOFTWARE  ·  SOCIAL  ·  BRAND", W / 2, H / 2 + 126);
+      g.globalAlpha = pw * (1 - fv);
+      if (logo.complete && logo.naturalWidth) g.drawImage(logo, W / 2 - 54, H * 0.17, 108, 108);
+      // wordmark: NEXFORGE, set big, with a warm light catching the letters
+      g.font = "800 188px Archivo, Arial, sans-serif";
+      const wm = g.createLinearGradient(0, H * 0.4, 0, H * 0.58);
+      wm.addColorStop(0, "#FFF8EE"); wm.addColorStop(1, "#D9CFC1");
+      g.fillStyle = wm;
+      g.fillText("NEXFORGE", W / 2, H * 0.575);
+      // STUDIO, spaced, between two hairlines
+      g.font = "700 38px Archivo, Arial, sans-serif";
+      g.fillStyle = "#FF6A3D";
+      const st = "S  T  U  D  I  O";
+      g.fillText(st, W / 2, H * 0.67);
+      const sw = g.measureText(st).width;
+      g.fillRect(W / 2 - sw / 2 - 150, H * 0.67 - 13, 120, 2);
+      g.fillRect(W / 2 + sw / 2 + 30, H * 0.67 - 13, 120, 2);
+      g.fillStyle = "rgba(244,239,230,.62)";
+      g.font = "500 26px Archivo, Arial, sans-serif";
+      g.fillText("WEBSITES  ·  SOFTWARE  ·  SOCIAL  ·  BRAND", W / 2, H * 0.79);
     }
     if (s.focus && fv > 0.01) {
-      g.globalAlpha = Math.min(1, s.power) * fv;
+      g.globalAlpha = pw * fv;
       const f = s.focus;
       g.fillStyle = ACC[f.key] || "#FF6A3D";
       g.font = "600 30px Archivo, Arial, sans-serif";

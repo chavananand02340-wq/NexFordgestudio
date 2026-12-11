@@ -1398,10 +1398,10 @@ body.is-leaving main, body.is-leaving .foot { transform-origin: 50% 30vh; animat
 @media (max-width: 759px) {
   .studio { height: auto; min-height: 0; display: flex; flex-direction: column; padding: 78px 0 0; overflow: visible; }
   .studio-head { position: relative; order: 1; left: auto; top: auto; max-width: none; padding: 0 var(--gutter); opacity: 1; transform: none; }
-  .studio-head .eyebrow { margin-bottom: 10px; font-size: .68rem; }
+  .studio-head .eyebrow { display: none; }
   .studio-h { font-size: clamp(1.3rem, 6.9vw, 2.2rem); }
   .studio-hint { display: none; }
-  .studio-stage { position: relative; order: 2; inset: auto; height: clamp(320px, calc(100svh - 372px), 520px); margin-top: 4px; }
+  .studio-stage { position: relative; order: 2; inset: auto; height: clamp(360px, calc(100svh - 322px), 600px); margin-top: 2px; }
   .studio-stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: linear-gradient(rgba(17, 16, 15, 0), #11100F); pointer-events: none; }
   .dests { position: relative; order: 3; inset: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px var(--gutter) 0; pointer-events: auto; }
   .dest { position: relative; justify-items: start; text-align: left; min-width: 0; min-height: 64px; align-content: center; padding: 12px 14px; border-radius: 16px; opacity: 1 !important; transform: none !important; white-space: normal; background: rgba(27, 26, 25, .9); }
@@ -1409,7 +1409,7 @@ body.is-leaving main, body.is-leaving .foot { transform-origin: 50% 30vh; animat
   .dest small { font-size: .6rem; letter-spacing: .12em; }
   .dest strong { font-size: 1rem; }
   .studio-scroll { position: relative; order: 5; left: auto; bottom: auto; translate: none; margin: 6px auto 10px; opacity: 1; }
-  .studio-say { left: 50%; top: 10px; translate: -50% 0; transform: none !important; }
+  .studio-say { left: 12px; top: auto; bottom: 14px; max-width: calc(100% - 150px); white-space: normal; border-radius: 14px; transform: none !important; }
   .skip-intro { right: 12px; bottom: 12px; top: auto; min-height: 40px; padding: 8px 14px; font-size: .76rem; }
 }
 @media (min-width: 760px) and (max-aspect-ratio: 1/1) {
