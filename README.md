@@ -8,3 +8,5 @@ Static site, no framework. All content is in `data.mjs`.
 - **Styles / scripts:** `static/styles.css`, `static/site.js`.
 
 `npm run build` renders everything into `dist/` (Vercel does this on every push).
+
+- **3D hero:** the scene lives in `src/forge.src.js`. After editing it, run `npm install` then `npm run build:3d` and commit the regenerated `forge.js` (Vercel only runs `npm run build`, so it never needs Three.js installed).

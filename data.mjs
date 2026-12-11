@@ -5,7 +5,7 @@ export const site = {
   url: "https://nex-fordgestudio-three.vercel.app",
   whatsapp: "919405370657",
   email: "nexforgestudio22@gmail.com",
-  instagram: "nexforge_studio_",
+  instagram: "nexforge_studioo",
 };
 
 // Portfolio. NEWEST PROJECT GOES AT THE TOP.
