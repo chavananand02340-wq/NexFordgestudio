@@ -16,6 +16,7 @@ const domain = (u) => new URL(u).hostname.replace(/^www\./, "");
 const wa = (text) => `https://wa.me/${site.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 
 const waIcon = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.39 1.26 4.83L2 22l5.36-1.41c1.4.76 2.99 1.2 4.68 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.51 2 12.04 2zm5.79 14.09c-.24.68-1.4 1.32-1.93 1.4-.5.08-1.12.11-1.8-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3 0-1.42.75-2.12 1.02-2.41.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.65.5.24.58.82 2 .89 2.15.07.15.12.32.02.51-.09.19-.14.31-.28.48-.14.17-.29.37-.42.5-.14.14-.29.29-.12.57.17.28.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.33 1.44.28.14.44.12.6-.07.17-.19.71-.83.9-1.11.19-.28.38-.24.64-.14.26.1 1.66.78 1.94.93.28.14.47.21.54.33.07.12.07.68-.17 1.36z"/></svg>`;
+const igIconRaw = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`;
 const extIcon = `<svg class="ext" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg>`;
 
 function layout({ path, title, description, body, bodyClass = "" }) {
@@ -42,7 +43,7 @@ function layout({ path, title, description, body, bodyClass = "" }) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${url}">
-<meta name="theme-color" content="#1e2024">
+<meta name="theme-color" content="#0c0d10">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${site.name}">
 <meta property="og:title" content="${esc(title)}">
@@ -56,7 +57,7 @@ function layout({ path, title, description, body, bodyClass = "" }) {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="/styles.css?v=${ver("styles.css")}">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 <script src="/site.js?v=${ver("site.js")}" defer></script>
@@ -76,6 +77,7 @@ function layout({ path, title, description, body, bodyClass = "" }) {
       <a href="/#social">Instagram</a>
       <a href="/#process">Process</a>
       <a href="/#faq">FAQ</a>
+      <a class="nav-ig" href="https://instagram.com/${site.instagram}" target="_blank" rel="noopener" aria-label="NexForge on Instagram, @${site.instagram}">${igIconRaw}<span>@${site.instagram}</span></a>
       <a class="btn btn-sm" href="/start-project">Start a project</a>
     </nav>
     <button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Open menu">
@@ -125,6 +127,7 @@ ${services.map((sv) => `          <li><a href="/services/${sv.slug}">${esc(sv.ti
         </ul>
       </div>
     </nav>
+    <p class="foot-word" aria-hidden="true">NexForge</p>
     <p class="copy">© ${new Date().getFullYear()} NexForge Studio. This site is hand-coded: plain HTML, CSS and a little JavaScript, no templates.</p>
   </div>
 </footer>
@@ -399,14 +402,21 @@ const home = layout({
   bodyClass: "is-home",
   body: `
 <section class="hero">
+  <div class="hero-bg" aria-hidden="true"><span class="spot"></span><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="grid-lines"></span></div>
   <div class="wrap hero-in">
     <div class="hero-copy">
-      <h1>We forge your business online.</h1>
+      <p class="eyebrow"><span class="dot"></span>Digital studio · Nashik, India</p>
+      <h1>We forge your business <em>online.</em></h1>
       <p class="lead">Websites, software and Instagram, built by a small team in Nashik. You talk directly to the people doing the work.</p>
       <div class="actions">
         <a class="btn" href="${wa("Hi NexForge, I'd like to talk about a project.")}" target="_blank" rel="noopener">${waIcon} Chat on WhatsApp</a>
         <a class="btn btn-ghost" href="#work">See our work</a>
       </div>
+      <ul class="hero-stats" role="list">
+        <li><b>${work.length}</b><span>projects shipped</span></li>
+        <li><b>${social.length}</b><span>Instagram brands we run</span></li>
+        <li><b>1:1</b><span>you talk to the builders</span></li>
+      </ul>
     </div>
     <a class="showcase" href="#work" aria-label="See our work: ${featured.map((w) => esc(w.name)).join(", ")}">
 ${featured.map((w, i) => `      <span class="sc-phone sc-${i}">${phoneFrame(w, true)}</span>`).join("\n")}
@@ -414,6 +424,12 @@ ${featured.map((w, i) => `      <span class="sc-phone sc-${i}">${phoneFrame(w, t
     </a>
   </div>
 </section>
+
+<div class="marquee" aria-label="Brands we have worked with">
+  <div class="marquee-track">
+${[0, 1].map((k) => `    <ul role="list"${k ? ' aria-hidden="true"' : ""}>${[...work.map((w) => w.name), ...social.filter((a) => !work.some((w) => w.name === a.name)).map((a) => a.name)].map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`).join("\n")}
+  </div>
+</div>
 
 <nav class="secnav" aria-label="Sections on this page">
   <ul>
@@ -455,6 +471,15 @@ ${featured.map((w, i) => `      <span class="sc-phone sc-${i}">${phoneFrame(w, t
 <section class="block tone-ig" id="social" aria-labelledby="social-h">
   <div class="wrap">
     ${socialList(social, { kicker: "Instagram", id: "social-h", heading: "Instagram accounts we run", sub: "Posts, reels and creatives we plan and make for these brands." })}
+    <a class="ig-studio" href="https://instagram.com/${site.instagram}" target="_blank" rel="noopener">
+      <span class="ig-ring"><img src="/mark-192.png" width="72" height="72" alt=""></span>
+      <span class="ig-studio-copy">
+        <small>Follow the studio</small>
+        <strong>@${site.instagram}</strong>
+        <span>Behind the scenes, new launches and work in progress.</span>
+      </span>
+      <span class="btn ig-btn">${igIconRaw} Follow on Instagram</span>
+    </a>
   </div>
 </section>
 

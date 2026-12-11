@@ -284,3 +284,32 @@
     );
   } catch (e) {}
 })();
+
+// Premium layer: hero spotlight + 3D phone tilt, scroll reveals.
+(function () {
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var fine = window.matchMedia("(pointer: fine)").matches;
+  var hero = document.querySelector(".hero");
+  if (hero && fine && !reduce) {
+    var sc = hero.querySelector(".showcase");
+    var raf = 0;
+    hero.addEventListener("pointermove", function (e) {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(function () {
+        var r = hero.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        hero.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+        hero.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+        if (sc) sc.style.transform = "perspective(1200px) rotateY(" + ((x - .5) * 10).toFixed(2) + "deg) rotateX(" + ((.5 - y) * 8).toFixed(2) + "deg)";
+      });
+    });
+    hero.addEventListener("pointerleave", function () { if (sc) sc.style.transform = ""; });
+  }
+  var els = document.querySelectorAll(".feat-item, .card, .why li, .steps li, .faq details, .ig-studio, .wa-form, .svc, .cta-strip .wrap");
+  if (!("IntersectionObserver" in window) || reduce) return;
+  document.documentElement.classList.add("rv-on");
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("rv-in"); io.unobserve(en.target); } });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: .08 });
+  els.forEach(function (el) { el.classList.add("rv"); io.observe(el); });
+})();
