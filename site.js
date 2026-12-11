@@ -285,31 +285,66 @@
   } catch (e) {}
 })();
 
-// Premium layer: hero spotlight + 3D phone tilt, scroll reveals.
+// 3D layer: tilt cards, scroll-linked depth, timeline progress, reveals.
 (function () {
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var fine = window.matchMedia("(pointer: fine)").matches;
-  var hero = document.querySelector(".hero");
-  if (hero && fine && !reduce) {
-    var sc = hero.querySelector(".showcase");
-    var raf = 0;
-    hero.addEventListener("pointermove", function (e) {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(function () {
-        var r = hero.getBoundingClientRect();
-        var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        hero.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
-        hero.style.setProperty("--my", (y * 100).toFixed(1) + "%");
-        if (sc) sc.style.transform = "perspective(1200px) rotateY(" + ((x - .5) * 10).toFixed(2) + "deg) rotateX(" + ((.5 - y) * 8).toFixed(2) + "deg)";
+
+  // Cursor tilt on portfolio stages and Instagram cards
+  if (fine && !reduce) {
+    document.querySelectorAll("[data-tilt]").forEach(function (el) {
+      var max = el.classList.contains("pj-stage") ? 10 : 7;
+      el.addEventListener("pointermove", function (e) {
+        var r = el.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        el.style.setProperty("--ry", (x * max * 2).toFixed(2) + "deg");
+        el.style.setProperty("--rx", (-y * max * 2).toFixed(2) + "deg");
+      });
+      el.addEventListener("pointerleave", function () { el.style.setProperty("--ry", "0deg"); el.style.setProperty("--rx", "0deg"); });
+    });
+    document.querySelectorAll(".sv").forEach(function (el) {
+      el.addEventListener("pointermove", function (e) {
+        var r = el.getBoundingClientRect();
+        el.style.setProperty("--gx", (e.clientX - r.left) + "px");
+        el.style.setProperty("--gy", (e.clientY - r.top) + "px");
       });
     });
-    hero.addEventListener("pointerleave", function () { if (sc) sc.style.transform = ""; });
   }
-  var els = document.querySelectorAll(".feat-item, .card, .why li, .steps li, .faq details, .ig-studio, .wa-form, .svc, .cta-strip .wrap");
+
+  // Scroll-linked: devices straighten as they reach the middle; process line fills
+  var stages = [].slice.call(document.querySelectorAll(".pj-stage"));
+  var tl = document.querySelector(".tl");
+  var tlItems = tl ? [].slice.call(tl.querySelectorAll("li")) : [];
+  if (reduce) { tlItems.forEach(function (li) { li.classList.add("on"); }); if (tl) tl.style.setProperty("--prog", 1); }
+  else if (stages.length || tl) {
+    var ticking = false;
+    var update = function () {
+      ticking = false;
+      var vh = window.innerHeight;
+      stages.forEach(function (s) {
+        var r = s.getBoundingClientRect();
+        if (r.bottom < -100 || r.top > vh + 100) return;
+        var p = ((r.top + r.height / 2) - vh / 2) / (vh / 2 + r.height / 2);
+        s.style.setProperty("--sp", Math.max(-1, Math.min(1, p)).toFixed(3));
+      });
+      if (tl) {
+        var r = tl.getBoundingClientRect();
+        var prog = Math.max(0, Math.min(1, (vh * .75 - r.top) / (r.height + vh * .2)));
+        tl.style.setProperty("--prog", prog.toFixed(3));
+        tlItems.forEach(function (li, i) { li.classList.toggle("on", prog >= (i / tlItems.length) * .95 + .02); });
+      }
+    };
+    window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  }
+
+  // Reveals
+  var els = document.querySelectorAll(".pj, .pj-extra, .sh, .sv, .why3 li, .tl li, .igc, .ig-studio, .wa-form, .faq details, .card, .why li");
   if (!("IntersectionObserver" in window) || reduce) return;
   document.documentElement.classList.add("rv-on");
   var io = new IntersectionObserver(function (es) {
     es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("rv-in"); io.unobserve(en.target); } });
-  }, { rootMargin: "0px 0px -8% 0px", threshold: .08 });
+  }, { rootMargin: "0px 0px -6% 0px", threshold: .06 });
   els.forEach(function (el) { el.classList.add("rv"); io.observe(el); });
 })();

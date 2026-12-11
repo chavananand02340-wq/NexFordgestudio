@@ -1,12 +1,17 @@
 {
   "name": "nexforge-studio",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "build:3d": "esbuild src/forge.src.js --bundle --minify --format=esm --target=es2020 --outfile=forge.js"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "three": "^0.187.0",
+    "esbuild": "^0.28.2"
   }
 }
