@@ -1,0 +1,94 @@
+<!-- Rebuilds models/host.glb: restyles the three.js "readyplayer.me.glb" sample avatar, retargets the three.js "Xbot.glb" Mixamo clips onto it, authors the extra gestures, and exports a GLB. Serve this file next to three/ (node_modules/three), readyplayer.me.glb and Xbot.glb, open it with ?export=1 and save window.glb (base64). Then: gltf-transform resize --width 1024, webp --quality 82, resample. -->
+<!doctype html><html><body style="margin:0;background:#222">
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+const L=new GLTFLoader();
+const [ch,an]=await Promise.all([L.loadAsync('readyplayer.me.glb'),L.loadAsync('Xbot.glb')]);
+const tgt=ch.scene, src=an.scene;
+// ---------- restyle ----------
+const rm=[];tgt.traverse(o=>{if(o.isMesh&&/Beard/.test(o.material.name))rm.push(o);});rm.forEach(o=>o.parent.remove(o));
+function rgb2hsv(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}return[h,mx?d/mx:0,mx];}
+function hex(c){return [(c>>16&255)/255,(c>>8&255)/255,(c&255)/255];}
+function recolor(tex,fn){const img=tex.image;const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+ for(let i=0;i<p.length;i+=4){const r=p[i]/255,gg=p[i+1]/255,b=p[i+2]/255;const out=fn(r,gg,b,rgb2hsv(r,gg,b));if(out){p[i]=out[0]*255;p[i+1]=out[1]*255;p[i+2]=out[2]*255;}}
+ g.putImageData(d,0,0);const c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;const g2=c2.getContext('2d');g2.filter='blur(0.8px)';g2.drawImage(c,0,0);const t=new T.CanvasTexture(c2);t.flipY=tex.flipY;t.colorSpace=tex.colorSpace;t.wrapS=tex.wrapS;t.wrapT=tex.wrapT;t.name=tex.name;return t;}
+// keep texture detail: out = target * (lum / refLum)
+const tint=(col,lum,ref,k=1)=>{const f=Math.min(1.6,Math.pow(lum/ref,k));return col.map(v=>Math.min(1,v*f));};
+const OLIVE=hex(0x4a4c38),CHAR=hex(0x2b2a28),IVORY=hex(0xeee6d8),ORANGE=hex(0xff6a3d),SILVER=hex(0xa8a49e),HAIR=hex(0x3b2a20),FELT=hex(0x2a2927);
+tgt.traverse(o=>{if(!o.isMesh)return;const m=o.material,n=m.name;
+ if(/Outfit_Top/.test(n))m.map=recolor(m.map,(r,g,b,[h,s,v])=>{
+   if((h>330||h<12)&&s>0.45&&v>0.45)return tint(ORANGE,v,0.85,0.6);           // rose -> NexForge orange pin
+   if(h>70&&h<170&&s>0.25)return tint(CHAR,v,0.4);                            // leaves
+   if(h>250&&h<345&&s>0.12)return tint(CHAR,v,0.45,1.2);                     // waistcoat + tie
+   if(s<0.16&&v>0.32)return tint(IVORY,v,0.85,0.6);                           // shirt
+   if(h<45&&s>0.35&&v<0.55)return tint(CHAR,v,0.35);                         // lapels / buttons
+   return tint(OLIVE,v,0.72,1.1);});                                          // jacket
+ if(/Outfit_Bottom/.test(n))m.map=recolor(m.map,(r,g,b,[h,s,v])=>{ if(v<0.35)return tint(hex(0x1a1918),v,0.3); return tint(CHAR,v,0.72,1.2);});
+ if(/Footwear/.test(n))m.map=recolor(m.map,(r,g,b,[h,s,v])=>tint(IVORY,v,0.42,0.9));
+ if(/Headwear/.test(n))m.map=recolor(m.map,(r,g,b,[h,s,v])=>{ if(h>50&&h<120&&s>0.2)return tint(FELT,v,0.4,1.1); return tint(HAIR,v,0.36,1.1);});
+ if(/Skin|Body/.test(n)){m.color.setRGB(1,0.88,0.77);}
+ m.needsUpdate=true;});
+// ---------- retarget ----------
+const strip=n=>n.replace(/^mixamorig:?/,'');
+const sb={},tb={};src.traverse(o=>{if(o.isBone)sb[strip(o.name)]=o;});tgt.traverse(o=>{if(o.isBone)tb[o.name]=o;});
+src.updateMatrixWorld(true);tgt.updateMatrixWorld(true);
+const CHILD={Hips:'Spine',Spine:'Spine1',Spine1:'Spine2',Spine2:'Neck',Neck:'Head',Head:'HeadTop_End',LeftShoulder:'LeftArm',LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',LeftHand:'LeftHandMiddle1',RightShoulder:'RightArm',RightArm:'RightForeArm',RightForeArm:'RightHand',RightHand:'RightHandMiddle1',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',LeftFoot:'LeftToeBase',LeftToeBase:'LeftToe_End',RightUpLeg:'RightLeg',RightLeg:'RightFoot',RightFoot:'RightToeBase',RightToeBase:'RightToe_End'};
+const names=Object.keys(tb).filter(n=>sb[n]&&!/Eye|_End|4$/.test(n));
+const sRest={},tRest={},S={};const wp=(b)=>b.getWorldPosition(new T.Vector3());
+for(const n of names){sRest[n]=sb[n].getWorldQuaternion(new T.Quaternion());tRest[n]=tb[n].getWorldQuaternion(new T.Quaternion());
+ let c=CHILD[n];if(!c){const kids=tb[n].children.filter(k=>k.isBone&&sb[k.name]);c=kids[0]&&kids[0].name;}
+ if(c&&sb[c]&&tb[c]){const ds=wp(sb[c]).sub(wp(sb[n])).normalize(),dt=wp(tb[c]).sub(wp(tb[n])).normalize();S[n]=new T.Quaternion().setFromUnitVectors(dt,ds);}else S[n]=null;}
+// end bones inherit parent's alignment
+for(const n of names){if(!S[n]){let p=tb[n].parent;while(p&&!S[p.name])p=p.parent;S[n]=p?S[p.name].clone():new T.Quaternion();}}
+const sHips0=wp(sb.Hips),tHips0=tb.Hips.position.clone(),ratio=wp(tb.Hips).y/sHips0.y;
+const order=[];tgt.traverse(o=>{if(o.isBone&&names.includes(o.name))order.push(o.name);});
+const smx=new T.AnimationMixer(src);
+const q1=new T.Quaternion(),q2=new T.Quaternion();
+function sample(poseFn,dur,fps=30,name){ // poseFn(t) poses the source skeleton
+ const N=Math.max(2,Math.round(dur*fps)+1),times=new Float32Array(N);const qv={};order.forEach(n=>qv[n]=new Float32Array(N*4));const pv=new Float32Array(N*3);
+ for(let i=0;i<N;i++){const t=Math.min(dur,i/fps);times[i]=t;poseFn(t);src.updateMatrixWorld(true);
+  const tw={};
+  for(const n of order){const sw=sb[n].getWorldQuaternion(new T.Quaternion());
+   const w=sw.multiply(q1.copy(sRest[n]).invert()).multiply(S[n]).multiply(tRest[n]);tw[n]=w;
+   const par=tb[n].parent;const pw=tw[par.name]||par.getWorldQuaternion(new T.Quaternion());
+   const loc=q2.copy(pw).invert().multiply(w);
+   if(i>0){const o=(i-1)*4,a=qv[n];if(a[o]*loc.x+a[o+1]*loc.y+a[o+2]*loc.z+a[o+3]*loc.w<0)loc.set(-loc.x,-loc.y,-loc.z,-loc.w);}
+   loc.toArray(qv[n],i*4);}
+  const hp=wp(sb.Hips).sub(sHips0).multiplyScalar(ratio);
+  // tgt hips parent (Armature) has identity transform
+  pv[i*3]=tHips0.x+hp.x;pv[i*3+1]=tHips0.y+hp.y;pv[i*3+2]=tHips0.z+hp.z;}
+ const tracks=order.map(n=>new T.QuaternionKeyframeTrack(n+'.quaternion',times,qv[n]));
+ tracks.push(new T.VectorKeyframeTrack('Hips.position',times,pv));
+ return new T.AnimationClip(name,dur,tracks);}
+const clipOf=n=>an.animations.find(a=>a.name===n);
+function play(n){smx.stopAllAction();const a=smx.clipAction(clipOf(n));a.play();return a;}
+const out=[];
+for(const n of ['idle','walk','agree','headShake']){const c=clipOf(n);play(n);out.push(sample(t=>{smx.setTime(t);},c.duration,30,n));}
+// authored gestures on top of the idle pose (source skeleton space, where Mixamo axes are known)
+const env=(t,a,b,d)=>{const s=T.MathUtils.smoothstep;return s(t,a,a+0.45)*(1-s(t,d-0.5,d));};
+function gesture(name,dur,fn){play('idle');out.push(sample(t=>{smx.setTime(t*0.6+0.4);fn(t,env(t,0,0,dur));},dur,30,name));}
+const B=sb;
+gesture('wave',2.6,(t,e)=>{const s=Math.sin(t*8.5)*T.MathUtils.smoothstep(t,0.4,0.7);
+ B.RightArm.rotation.z+=-1.2*e;B.RightArm.rotation.x+=-0.35*e;B.RightForeArm.rotation.z+=(-1.5+s*0.3)*e;B.RightHand.rotation.x+=s*0.12*e;
+ B.Spine2.rotation.z+=0.05*e;B.Head.rotation.z+=-0.06*e;B.Head.rotation.x+=-0.05*e;});
+gesture('welcome',2.4,(t,e)=>{ // both hands open in front, palms up: "welcome in"
+ B.LeftArm.rotation.z+=0.2*e;B.LeftArm.rotation.y+=0.7*e;B.RightArm.rotation.z+=-0.2*e;B.RightArm.rotation.y+=-0.7*e;
+ B.LeftForeArm.rotation.y+=1.2*e;B.RightForeArm.rotation.y+=-1.2*e;B.LeftForeArm.rotation.z+=0.55*e;B.RightForeArm.rotation.z+=-0.55*e;
+ B.LeftHand.rotation.x+=-0.3*e;B.RightHand.rotation.x+=-0.3*e;B.Spine1.rotation.x+=0.05*e;B.Head.rotation.x+=0.06*e;});
+gesture('present',2.4,(t,e)=>{ // open left hand sweeping toward the portals
+ const sw=T.MathUtils.smoothstep(t,0.3,1.6);
+ B.LeftArm.rotation.z+=0.95*e;B.LeftArm.rotation.x+=(-0.9+sw*0.5)*e;B.LeftArm.rotation.y+=(-0.2+sw*0.5)*e;B.LeftForeArm.rotation.y+=0.6*e;B.LeftForeArm.rotation.z+=0.2*e;
+ B.Spine1.rotation.y+=0.12*e;B.Head.rotation.y+=0.25*e;});
+gesture('point',1.8,(t,e)=>{B.LeftArm.rotation.z+=1.05*e;B.LeftArm.rotation.x+=-0.45*e;B.LeftForeArm.rotation.z+=0.2*e;B.Spine1.rotation.y+=0.1*e;B.Head.rotation.y+=0.3*e;});
+smx.stopAllAction();src.updateMatrixWorld(true);
+window.clips=out;
+tgt.animations=out;
+if(new URLSearchParams(location.search).has('export')){
+ const res=await new GLTFExporter().parseAsync(tgt,{binary:true,animations:out,maxTextureSize:1024});
+ const blob=new Blob([res]);const buf=new Uint8Array(await blob.arrayBuffer());
+ let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));window.glb=btoa(s);}
+window.done='ok';
+</script></body></html>

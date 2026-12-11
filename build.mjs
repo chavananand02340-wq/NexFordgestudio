@@ -462,20 +462,20 @@ const home = layout({
   enter: "fade",
   body: `
 <section class="studio" id="studio" aria-labelledby="studio-h">
-  <canvas id="studio-gl" aria-hidden="true"></canvas>
-  <div class="studio-fallback" aria-hidden="true"><span class="sf-screen"><img src="/mark-192.png" width="96" height="96" alt=""><b>NexForge Studio</b></span></div>
-  <div class="studio-ui">
-    <div class="studio-head">
-      <p class="eyebrow"><span class="dot"></span>Digital studio · Nashik, India</p>
-      <h1 id="studio-h" class="studio-h">We forge digital experiences<i>.</i></h1>
-      <p class="studio-hint"><span class="hint-d">Drag an object onto the screen, or click it.</span><span class="hint-m">Tap an object to step inside.</span></p>
-    </div>
+  <div class="studio-stage">
+    <canvas id="studio-gl" aria-hidden="true"></canvas>
+    <div class="studio-fallback" aria-hidden="true"><span class="sf-screen"><img src="/mark-192.png" width="96" height="96" alt=""><b>NexForge Studio</b></span></div>
     <p class="studio-say" aria-live="polite"><span></span></p>
-    <nav class="dests" aria-label="Explore the studio">
-${DESTS5.map(([k, href, t, sub], i) => `      <a class="dest dest-${k}" data-dest="${k}" href="${href}"><small>${pad(i + 1)} · ${sub}</small><strong>${t}</strong></a>`).join("\n")}
-    </nav>
     <button class="skip-intro" type="button">Skip intro <span aria-hidden="true">&rarr;</span></button>
   </div>
+  <div class="studio-head">
+    <p class="eyebrow"><span class="dot"></span>Digital studio · Nashik, India</p>
+    <h1 id="studio-h" class="studio-h"><span>We forge digital</span> <span>experiences<i>.</i></span></h1>
+    <p class="studio-hint"><span class="hint-d">Choose a room to step inside</span><span class="hint-m">Tap a room to step inside</span></p>
+  </div>
+  <nav class="dests" aria-label="Explore the studio">
+${DESTS5.map(([k, href, t, sub], i) => `    <a class="dest dest-${k}" data-dest="${k}" href="${href}"><small>${pad(i + 1)} · ${sub}</small><strong>${t}</strong></a>`).join("\n")}
+  </nav>
   <a class="studio-scroll" href="#directory"><span>Or go straight there</span><i aria-hidden="true"></i></a>
 </section>
 
