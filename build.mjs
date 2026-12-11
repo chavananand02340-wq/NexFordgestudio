@@ -64,6 +64,7 @@ function layout({ path, title, description, body, bodyClass = "", module = "", s
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 <script src="/site.js?v=${ver("site.js")}" defer></script>
 ${module ? `<script type="module" src="/3d/${module}.js?v=${ver(`3d/${module}.js`)}"></script>` : ""}
+${module === "studio" ? `<link rel="preload" href="/models/host.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous">` : ""}
 </head>
 <body class="${bodyClass}" data-scene="${scene || "page"}"${cursor ? " data-cursor" : ""}>
 <div class="tx tx-in-${enter}" aria-hidden="true"><i class="tx-l"></i><i class="tx-r"></i><b class="tx-label"></b></div>
