@@ -3,11 +3,12 @@
 // cinematic portal transitions into each destination, plus the pull-back when a visitor returns.
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Vector2, Vector3, Raycaster, Fog, Color, PMREMGenerator, Mesh, CircleGeometry, MeshBasicMaterial,
-  ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap, MathUtils,
+  ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap, MathUtils, SpotLight,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildEnvironment, screenPainter } from "./env.js";
 import { buildPortals, PORTALS } from "./portals.js";
+import { buildDeskSet } from "./deskset.js";
 import { loadCharacter, walkTo, turnTo } from "./character.js";
 import { canvasTex } from "./tex.js";
 
@@ -49,10 +50,24 @@ function boot() {
 
   const E = buildEnvironment({ scene, renderer, lite });
   const P = screenPainter(E.screenCanvas, E.screenTex);
+  // the opening set: him at his desk; the camera dives into his monitor
+  const desk = buildDeskSet({ screenCanvas: E.screenCanvas, aspect: E.SCW / E.SCH });
+  desk.g.visible = false;
+  scene.add(desk.g);
   const portals = buildPortals({ lite });
   portals.forEach((p) => scene.add(p.g));
   const hitList = portals.map((p) => p.hit);
   portals.forEach((p) => { p.label = section.querySelector(`.dest[data-dest="${p.key}"]`); });
+  // phones: a name tag in front of each room, so the scene itself says what every room holds
+  const stageEl = canvas.parentElement;
+  portals.forEach((p) => {
+    const d = PORTALS.find((x) => x.key === p.key);
+    const t = document.createElement("a");
+    t.className = "room-tag"; t.href = d.url; t.tabIndex = -1; t.setAttribute("aria-hidden", "true");
+    t.innerHTML = `<b>${d.n}</b>${d.sub}`;
+    t.addEventListener("click", (e) => { e.preventDefault(); if (phase !== "ready") finishIntro(); enter(p.key); });
+    stageEl.appendChild(t); p.tag = t;
+  });
 
   // soft contact shadow under the host on devices without shadow maps
   const blobTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(0,0,0,.55)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -71,7 +86,7 @@ function boot() {
     E.resizeReflector(w * dpr, h * dpr);
     const a = w / h;
     camera.aspect = a;
-    portrait = a < 1.05;
+    portrait = a < 1.05 || mobileUI.matches;
     section.classList.toggle("is-portrait", portrait);
     let pos;
     if (portrait) {
@@ -83,6 +98,12 @@ function boot() {
       hostSpot.set(0, 0.09, -1.45); // forward, between the front rooms, so he reads larger than the rooms behind him
       // a horseshoe round the host: two rooms behind his shoulders, two in front of him, none hiding another
       pos = [[-1.22, -3.55, 1.0], [1.22, -3.55, 1.0], [-1.72, -0.85, 1.0], [1.72, -0.85, 1.0]]; // back row 01 02, front row 03 04, like the cards below
+      // never crop the front rooms: pull back until their plinths fit the width of the stage
+      const halfH = Math.tan(MathUtils.degToRad(camera.fov / 2)) * a;
+      const need = 1.75 / halfH; // the front rooms may run off the edges a little; the scene stays close // front plinth edge (1.72 + 0.6) plus a little air
+      const dz = wideCam.z - (-0.85), dy = wideCam.y - 0.4;
+      const len = Math.hypot(dz, dy);
+      if (len < need) { const k = need / len; wideCam.z = -0.85 + dz * k; wideCam.y = 0.4 + dy * k; }
       viewShift = 0;
     } else {
       // wide: the display is the focal point, the host on the dais, portals in a shallow arc either side
@@ -102,6 +123,7 @@ function boot() {
       p.g.rotation.y = Math.atan2(wideCam.x - pos[i][0], wideCam.z - pos[i][1]) * 0.85;
     });
     hostFace = Math.atan2(wideCam.x - hostSpot.x, wideCam.z - hostSpot.z);
+    desk.g.position.set(hostSpot.x, 0.09, hostSpot.z); desk.g.rotation.y = hostFace; desk.g.updateMatrixWorld(true);
     if (!entering && !returning && phase !== "intro") { camGoal.copy(wideCam); lookGoal.copy(wideLook); if (camIntro >= 1) { camPos.copy(camGoal); camLook.copy(lookGoal); } }
     camera.updateProjectionMatrix();
     if (host && !walking) host.root.position.copy(hostSpot);
@@ -125,7 +147,7 @@ function boot() {
   /* ---------------- State ---------------- */
   let host = null, walking = null, phase = "dark", clock = 0, t = 0;
   let lights = 0, lightsGoal = 0, camIntro = 1;
-  let entering = null, returning = null, onArrive = null, pull = null;
+  let entering = null, returning = null, onArrive = null, pull = null, shot = null;
   let hovered = null;
   const timers = [];
   const at = (sec, fn) => timers.push({ sec, fn, done: false });
@@ -146,7 +168,10 @@ function boot() {
 
   function finishIntro() {
     onArrive = null;
-    pull = null;
+    pull = null; shot = null;
+    desk.g.visible = false;
+    if (host) host.sit(0, 0, true);
+    section.classList.remove("studio-film");
     camGoal.copy(wideCam); lookGoal.copy(wideLook);
     sessionStorage.setItem("nf_intro", "done");
     if (skipBtn) skipBtn.hidden = true;
@@ -176,36 +201,77 @@ function boot() {
     phase = "intro";
     clock = 0;
     camIntro = 1;
-    section.classList.add("studio-intro");
-    const head = hostSpot.clone().add(new Vector3(0, 1.58, 0));
-    const toCam = new Vector3().subVectors(wideCam, hostSpot).setY(0).normalize();
-    const close = head.clone().addScaledVector(toCam, portrait ? 1.6 : 1.45).add(new Vector3(0, 0.04, 0));
-    const closeLook = head.clone().add(new Vector3(0, portrait ? -0.2 : -0.03, 0));
-    camPos.copy(close); camGoal.copy(close); camLook.copy(closeLook); lookGoal.copy(closeLook);
-    lights = 0.55; lightsGoal = 0.7;
+    section.classList.add("studio-intro", "studio-film");
+    // act 1: he is at his desk, building a site; act 2: the camera dives into his monitor;
+    // act 3: the monitor becomes the media wall, and the camera pulls back into the studio
+    identFrom = -1;
+    desk.g.visible = true;
+    desk.g.updateMatrixWorld(true);
+    const L = (x, y, z) => desk.toWorld(new Vector3(x, y, z));
+    const mc = desk.toWorld(desk.monitor.center);
+    const tanV = Math.tan(MathUtils.degToRad(camera.fov / 2));
+    // fill the frame with a screen; on a phone fit its width instead, so the wordmark is never cut
+    const fill = (w, h) => portrait ? (w / (2 * tanV * camera.aspect)) * 1.04 : Math.min(h / (2 * tanV), w / (2 * tanV * camera.aspect)) * 0.96;
+    // into the monitor: always fill the frame (on a phone the boom flash hides the crop); the camera stays in front of him
+    const dMon = Math.min(desk.monitor.h / (2 * tanV), desk.monitor.w / (2 * tanV * camera.aspect)) * 0.96;
+    const monFill = L(0, desk.monitor.center.y, desk.monitor.center.z - dMon);
+    const far = portrait ? 1.3 : 1;
+    const face = L(0, 1.22, 0.02);
+    const LAUNCH = 2.75; // the moment he clicks Launch
+    shot = { t: 0, keys: [
+      { at: 0, pos: L(-0.62 * far, 1.45, 1.2 * far), look: face },
+      { at: 1.55, pos: L(-0.52 * far, 1.42, 1.05 * far), look: face },
+      { at: 2.05, pos: L(-1.6, 1.62, 0.3), look: L(0, 1.15, 0.6) },
+      { at: 2.5, pos: L(0.42, 1.42, -0.5), look: mc },
+      { at: LAUNCH + 0.1, pos: L(0.38, 1.36, -0.25), look: mc },
+      { at: LAUNCH + 0.5, pos: monFill, look: mc },
+    ] };
+    desk.restart(LAUNCH);
+    camPos.copy(shot.keys[0].pos); camLook.copy(face); camGoal.copy(camPos); lookGoal.copy(camLook);
+    lights = 0.42; lightsGoal = 0.42;
+    P.s.power = 0;
     if (host) {
       host.root.visible = true;
       host.root.position.copy(hostSpot);
       host.root.rotation.y = hostFace;
       host.setBase("idle", 0);
+      host.sit(1, 1, true);
       host.look.on = true;
-      host.smile(0.35);
+      host.lookAtWorld(mc);
+      host.smile(0.2);
     }
-    at(0.6, () => { if (host) { host.smile(0.7); host.gesture("wave"); } caption("Hi, welcome to NexForge.", 2.4); });
-    at(2.6, () => {
-      // pull back and reveal the studio
-      lightsGoal = 1;
-      P.s.power = Math.max(P.s.power, 0.02); P.s.sweep = 0;
-      pull = { t: 0, dur: 3.6, from: camPos.clone(), look: camLook.clone() };
+    at(0.3, () => { if (host) { host.lookAtWorld(camera.position.clone()); host.smile(0.7); } });
+    at(0.45, () => { if (host) { host.sit(1, 0); host.gesture("wave"); } caption("Hi, welcome to NexForge.", 1.3); });
+    at(1.6, () => { if (host) { host.sit(1, 1); host.lookAtWorld(mc); host.smile(0.35); } });
+    at(1.9, () => { P.s.power = 1; P.draw(); });
+    at(LAUNCH, () => { if (host) host.smile(0.8); });
+    at(LAUNCH + 0.55, () => {
+      // boom: from his monitor to the same picture on the media wall, then a fast pull back into the studio
+      desk.g.visible = false;
+      lights = 1; lightsGoal = 1;
+      if (host) { host.sit(0, 0, true); host.lookAtWorld(null); host.smile(0.45); }
+      const sc = new Vector3(); E.screen.getWorldPosition(sc);
+      const pos = sc.clone().add(new Vector3(0, 0, fill(E.SCW, E.SCH)));
+      camPos.copy(pos); camLook.copy(sc); camGoal.copy(pos); lookGoal.copy(sc);
+      shot = null;
+      P.s.flash = 1; P.s.sweep = 0;
+      boom();
+      pull = { t: 0, dur: 2.4, from: pos, look: sc };
     });
-    at(4.4, () => { section.classList.add("studio-ready"); });
-    at(5.2, () => { revealPortals(true); });
-    at(6.6, () => {
+    at(LAUNCH + 1.6, () => { section.classList.add("studio-ready"); });
+    at(LAUNCH + 1.7, () => { revealPortals(true); });
+    at(LAUNCH + 2.9, () => {
       if (host) { host.gesture("present"); host.lookAtWorld(portals[3].g.position.clone().setY(1.2)); }
-      caption("Four rooms. Choose where to begin.", 3.2);
+      caption("Four rooms. Choose where to begin.", 2.6);
     });
-    at(8.6, () => { if (host) host.lookAtWorld(null); finishIntro(); });
+    at(LAUNCH + 4.6, () => { if (host) host.lookAtWorld(null); finishIntro(); });
   }
+  // a hot flash over the stage at the cut
+  const boomEl = document.createElement("div");
+  boomEl.className = "studio-boom";
+  canvas.parentElement.appendChild(boomEl);
+  function boom() { boomEl.classList.remove("go"); void boomEl.offsetWidth; boomEl.classList.add("go"); }
+  let identFrom = -1;
   if (skipBtn) skipBtn.addEventListener("click", () => { finishIntro(); quiet(); });
 
   /* ---------------- Input: hover, click, tap. Never captures the pointer, never blocks scroll ---------------- */
@@ -349,6 +415,7 @@ function boot() {
     if (P.s.sweep >= 0) { P.s.sweep += dt * 0.6; if (P.s.sweep > 1.05) P.s.sweep = -1; }
     P.s.focusV += (focusGoal - P.s.focusV) * Math.min(1, dt * 6);
     P.s.t += dt;
+    if (!entering && !returning && P.s.flash > 0) P.s.flash = Math.max(0, P.s.flash - dt * 1.1);
     E.setScreenGlow(P.s.power * lights, P.s.focusV * 0.6 + P.s.flash);
     screenClock += dt;
     if (screenClock > 1 / 24) { screenClock = 0; P.draw(); }
@@ -393,7 +460,20 @@ function boot() {
     const ci = 1 - Math.pow(1 - camIntro, 3);
     const par = reduce || entering || returning || phase !== "ready" ? 0 : 1;
     const speed = entering ? 3.4 : returning ? 1.7 : 2.2;
-    if (pull) {
+    if (desk.g.visible) { if (identFrom >= 0) desk.setIdent(MathUtils.clamp((clock - identFrom) / 0.8, 0, 1)); desk.update(dt); }
+    if (shot) {
+      // a scripted camera move through keyframes, eased segment by segment
+      shot.t += dt;
+      const ks = shot.keys;
+      let i = 0;
+      while (i < ks.length - 2 && shot.t > ks[i + 1].at) i++;
+      const a = ks[i], b = ks[i + 1];
+      const k = MathUtils.smootherstep(MathUtils.clamp((shot.t - a.at) / (b.at - a.at), 0, 1), 0, 1);
+      camPos.lerpVectors(a.pos, b.pos, k);
+      camLook.lerpVectors(a.look, b.look, k);
+      camGoal.copy(camPos); lookGoal.copy(camLook);
+      if (shot.t >= ks[ks.length - 1].at) shot = null;
+    } else if (pull) {
       pull.t += dt;
       const k = MathUtils.smootherstep(Math.min(1, pull.t / pull.dur), 0, 1);
       camPos.lerpVectors(pull.from, wideCam, k);
@@ -431,6 +511,19 @@ function boot() {
       p.label.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + 10).toFixed(1)}px, 0) translate(-50%, 0)`;
       p.label.style.opacity = entering ? 0 : Math.min(1, p.appear * 1.3).toFixed(2);
     });
+    portals.forEach((p) => {
+      if (!p.tag) return;
+      if (!labelsStatic) { p.tag.style.opacity = 0; p.tag.style.pointerEvents = "none"; return; }
+      const back = p.g.position.z < -2; // back-row rooms: tag above the arch, clear of the host
+      if (back) proj.set(0, 1.9, 0); else proj.set(0, 0.02, 0.62);
+      proj.applyMatrix4(p.g.matrixWorld);
+      proj.project(camera);
+      const x = (proj.x * 0.5 + 0.5) * w, y = (-proj.y * 0.5 + 0.5) * h;
+      p.tag.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, ${back ? "-100%" : "-30%"})`;
+      const o = entering || phase !== "ready" ? Math.max(0, p.appear - 0.6) * 2.5 : 1;
+      p.tag.style.opacity = (entering ? 0 : Math.min(1, o)).toFixed(2);
+      p.tag.style.pointerEvents = phase === "ready" && !entering ? "auto" : "none";
+    });
     if (host && say && !labelsStatic) {
       proj.copy(host.headPosition());
       proj.y += 0.05;
@@ -460,6 +553,12 @@ function boot() {
       g.root.rotation.y = hostFace;
       g.setBase("idle", 0);
       scene.add(g.root);
+      // portrait lighting that travels with him: a soft warm key from the front-left and a cool rim behind
+      const keyL = new SpotLight(0xffe4cc, 9, 7, 0.42, 0.9, 1.6);
+      keyL.position.set(-1.1, 2.4, 2.1); keyL.target.position.set(0, 1.45, 0);
+      const rimL = new SpotLight(0xcfd8ff, 7, 6, 0.5, 0.8, 1.6);
+      rimL.position.set(1.2, 2.6, -1.6); rimL.target.position.set(0, 1.35, 0);
+      g.root.add(keyL, keyL.target, rimL, rimL.target);
       if (phase === "ready") { g.look.on = true; g.smile(0.25); }
       return g;
     })
@@ -511,6 +610,8 @@ function boot() {
     // framing helper for visual QA
     frame(x, y, z, lx, ly, lz) { camGoal.set(x, y, z); lookGoal.set(lx, ly, lz); camPos.copy(camGoal); camLook.copy(lookGoal); viewShift = 0; },
     phase: () => phase,
+    clock: () => clock,
+    host: () => host,
     where(key) {
       const p = portals.find((x) => x.key === key); if (!p) return null;
       const v = new Vector3(0, 1, 0).applyMatrix4(p.g.matrixWorld).project(camera), r = canvas.getBoundingClientRect();
