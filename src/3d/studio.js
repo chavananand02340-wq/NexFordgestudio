@@ -78,9 +78,9 @@ function boot() {
       // phone: the display on top, the host centre stage, the four portals as a framed 2 x 2 around him
       camera.fov = 40;
       const tall = MathUtils.clamp((1.05 - a) / 0.45, 0, 1);
-      wideCam.set(0, 3.2 + tall * 0.4, 7.2 + tall * 1.2);
-      wideLook.set(0, 1.38 + tall * 0.15, -1.9);
-      hostSpot.set(0, 0.09, -2.0);
+      wideCam.set(0, 2.85 + tall * 0.35, 6.9 + tall * 1.1);
+      wideLook.set(0, 1.42 + tall * 0.12, -1.9);
+      hostSpot.set(0, 0.09, -1.45); // forward, between the front rooms, so he reads larger than the rooms behind him
       // a horseshoe round the host: two rooms behind his shoulders, two in front of him, none hiding another
       pos = [[-1.22, -3.55, 1.0], [1.22, -3.55, 1.0], [-1.72, -0.85, 1.0], [1.72, -0.85, 1.0]]; // back row 01 02, front row 03 04, like the cards below
       viewShift = 0;
