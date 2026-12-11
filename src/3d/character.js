@@ -1,51 +1,45 @@
-// WelcomeCharacter: "Forge", the studio guide.
-// Model: RobotExpressive by Tomás Laulhé (CC0), restyled in NexForge colours.
-import { AnimationMixer, LoopOnce, Color, MathUtils, Vector3 } from "three";
+// CharacterController: the NexForge studio host.
+// Model: the Mixamo "X Bot" mannequin (as shipped in the three.js examples), re-materialled at runtime
+// as an ivory ceramic figure with graphite joints and a small NexForge-orange emblem.
+// Clips in the file: idle, walk, agree, headShake. Wave and point are procedural layers on the arm bones.
+import {
+  AnimationMixer, LoopOnce, Color, MathUtils, Vector3, Mesh, CylinderGeometry, MeshStandardMaterial, MeshPhysicalMaterial,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const ORANGE = new Color("#FF6A3D");
 
-export async function loadCharacter(url, { shadows = false } = {}) {
+export async function loadCharacter(url, { shadows = false, scale = 1 } = {}) {
   const gltf = await new GLTFLoader().loadAsync(url);
   const root = gltf.scene;
-  root.scale.setScalar(0.42);
+  root.scale.setScalar(scale);
 
-  // Restyle: black studio outfit, graphite joints, orange accents
-  const mats = {};
+  const skin = new MeshPhysicalMaterial({ color: 0xe9e3d8, roughness: 0.42, metalness: 0.02, clearcoat: 0.35, clearcoatRoughness: 0.5, sheen: 0.4, sheenColor: new Color(0xfff4e6) });
+  const joint = new MeshStandardMaterial({ color: 0x24211f, roughness: 0.32, metalness: 0.75 });
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = shadows;
     o.frustumCulled = false;
-    const m = o.material;
-    if (mats[m.name]) { o.material = mats[m.name]; return; }
-    if (m.name === "Main") { m.color.set("#1a1816"); m.metalness = 0.55; m.roughness = 0.3; }
-    else if (m.name === "Grey") { m.color.set("#3b3632"); m.metalness = 0.7; m.roughness = 0.38; }
-    else { m.color.set("#0b0a09"); m.emissive = ORANGE.clone(); m.emissiveIntensity = 0.06; m.metalness = 0.2; m.roughness = 0.45; }
-    mats[m.name] = m;
+    o.material = /Joints/i.test(o.material.name) ? joint : skin;
   });
-  // Orange detail: hands and feet glow softly, like work gloves and soles
-  root.traverse((o) => {
-    if (o.isMesh && /^(Hand|Foot)\./.test(o.name)) {
-      o.material = mats.Grey.clone();
-      o.material.color.set("#FF6A3D");
-      o.material.emissive = ORANGE.clone();
-      o.material.emissiveIntensity = 0.25;
-      o.material.metalness = 0.3;
-      o.material.roughness = 0.4;
-    }
-  });
+
+  const bones = {};
+  root.traverse((o) => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, "")] = o; });
+
+  // Small orange emblem on the chest: the studio's mark on the host's "uniform"
+  if (bones.Spine2) {
+    const badge = new Mesh(new CylinderGeometry(4.2, 4.2, 1.2, 28), new MeshStandardMaterial({ color: ORANGE, emissive: ORANGE, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2 }));
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(7, 9, 12.5); // bone space (centimetres): upper left chest
+    bones.Spine2.add(badge);
+  }
 
   const mixer = new AnimationMixer(root);
   const clips = {};
   for (const c of gltf.animations) clips[c.name] = mixer.clipAction(c);
-  for (const n of ["Wave", "ThumbsUp", "Yes", "No", "Jump"]) {
-    if (!clips[n]) continue;
-    clips[n].setLoop(LoopOnce, 1);
-    clips[n].clampWhenFinished = true;
-  }
+  for (const n of ["agree", "headShake"]) if (clips[n]) { clips[n].setLoop(LoopOnce, 1); clips[n].clampWhenFinished = true; }
 
-  let base = null; // looping state: Idle or Walking
-  let once = null;
+  let base = null, once = null;
   function setBase(name, fade = 0.35) {
     const next = clips[name];
     if (!next || base === next) return;
@@ -53,7 +47,7 @@ export async function loadCharacter(url, { shadows = false } = {}) {
     if (base) base.fadeOut(fade);
     base = next;
   }
-  function gesture(name, fade = 0.25) {
+  function gesture(name, fade = 0.3) {
     const a = clips[name];
     if (!a) return Promise.resolve();
     return new Promise((resolve) => {
@@ -64,8 +58,8 @@ export async function loadCharacter(url, { shadows = false } = {}) {
       const done = (e) => {
         if (e.action !== a) return;
         mixer.removeEventListener("finished", done);
-        a.fadeOut(0.35);
-        if (base) base.reset().fadeIn(0.35).play();
+        a.fadeOut(0.4);
+        if (base) base.reset().fadeIn(0.4).play();
         once = null;
         resolve();
       };
@@ -73,42 +67,68 @@ export async function loadCharacter(url, { shadows = false } = {}) {
     });
   }
 
-  let head = null, neck = null;
-  root.traverse((o) => {
-    if (o.isBone && o.name === "Head") head = o;
-    if (o.isBone && o.name === "Neck") neck = o;
-  });
+  // Procedural arm layers, blended on top of the clip pose
+  const layers = { wave: { w: 0, goal: 0, t: 0 }, point: { w: 0, goal: 0 } };
+  let waveTimer = 0;
+  function wave(seconds = 2.2) { layers.wave.goal = 1; layers.wave.t = 0; waveTimer = seconds; }
+  let pointTimer = 0;
+  function point(seconds = 1.8) { layers.point.goal = 1; pointTimer = seconds; }
+
   const look = { x: 0, y: 0, tx: 0, ty: 0, on: false };
 
-  // Face screen: the "Black" visor gets a faint orange glow that pulses like breathing
-  const visor = mats.Black;
-
-  function update(dt, t) {
+  function update(dt) {
     mixer.update(dt);
-    // Head tracking on top of the animation
+    // timers
+    if (waveTimer > 0) { waveTimer -= dt; if (waveTimer <= 0) layers.wave.goal = 0; }
+    if (pointTimer > 0) { pointTimer -= dt; if (pointTimer <= 0) layers.point.goal = 0; }
+    for (const k in layers) { const L = layers[k]; L.w += (L.goal - L.w) * Math.min(1, dt * 5); }
+
+    const W = layers.wave.w;
+    if (W > 0.001 && bones.RightArm) {
+      layers.wave.t += dt;
+      const s = Math.sin(layers.wave.t * 9);
+      const e = MathUtils.smoothstep(W, 0, 1);
+      bones.RightArm.rotation.z += -1.15 * e;
+      bones.RightArm.rotation.x += -0.25 * e;
+      bones.RightForeArm.rotation.z += (-1.45 + s * 0.28) * e;
+      if (bones.RightHand) bones.RightHand.rotation.x += s * 0.15 * e;
+    }
+    const P = layers.point.w;
+    if (P > 0.001 && bones.LeftArm) {
+      const e = MathUtils.smoothstep(P, 0, 1);
+      bones.LeftArm.rotation.z += 1.05 * e;
+      bones.LeftArm.rotation.x += -0.35 * e;
+      bones.LeftForeArm.rotation.z += 0.25 * e;
+    }
+
+    // head tracking on top of the animation
     const k = Math.min(1, dt * 4);
     look.x += ((look.on ? look.tx : 0) - look.x) * k;
     look.y += ((look.on ? look.ty : 0) - look.y) * k;
-    if (head) { head.rotation.y += look.x * 0.6; head.rotation.x += look.y * 0.25; }
-    if (neck) neck.rotation.y += look.x * 0.2;
-    if (visor) visor.emissiveIntensity = 0.06 + Math.sin(t * 1.6) * 0.03;
+    if (bones.Head) { bones.Head.rotation.y += look.x * 0.55; bones.Head.rotation.x += look.y * 0.25; }
+    if (bones.Neck) bones.Neck.rotation.y += look.x * 0.2;
   }
 
   const worldHead = new Vector3();
   function headPosition() {
-    if (head) head.getWorldPosition(worldHead); else root.getWorldPosition(worldHead).y += 1.5;
+    if (bones.Head) bones.Head.getWorldPosition(worldHead); else root.getWorldPosition(worldHead).y += 1.6;
     return worldHead;
   }
 
-  return { root, setBase, gesture, update, look, headPosition, clips };
+  function dispose() {
+    mixer.stopAllAction();
+    root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
+    skin.dispose(); joint.dispose();
+  }
+
+  return { root, setBase, gesture, wave, point, update, look, headPosition, clips, dispose };
 }
 
-// Walk a character from one x to another, facing the direction of travel.
-export function walkTo(ch, from, to, speed = 1.35) {
-  const dir = Math.sign(to.x - from.x) || 1;
+// Walk a character from one point to another, facing the direction of travel.
+export function walkTo(ch, from, to, speed = 1.25) {
   ch.root.position.copy(from);
-  ch.root.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-  ch.setBase("Walking", 0.2);
+  ch.root.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+  ch.setBase("walk", 0.2);
   const dist = from.distanceTo(to);
   const dur = dist / speed;
   let t = 0;
@@ -116,9 +136,9 @@ export function walkTo(ch, from, to, speed = 1.35) {
     step(dt) {
       t = Math.min(dur, t + dt);
       const p = t / dur;
-      // ease out over the last 15% so the stop feels natural
       const e = p < 0.85 ? p : 0.85 + (1 - Math.pow(1 - (p - 0.85) / 0.15, 2)) * 0.15;
       ch.root.position.lerpVectors(from, to, e);
+      if (p > 0.82) ch.setBase("idle", 0.45);
       return p >= 1;
     },
   };

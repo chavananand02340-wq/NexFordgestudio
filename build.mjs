@@ -45,7 +45,7 @@ function layout({ path, title, description, body, bodyClass = "", module = "", s
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${url}">
-<meta name="theme-color" content="#0D0C0A">
+<meta name="theme-color" content="#11100F">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${site.name}">
 <meta property="og:title" content="${esc(title)}">
@@ -66,8 +66,8 @@ function layout({ path, title, description, body, bodyClass = "", module = "", s
 ${module ? `<script type="module" src="/3d/${module}.js?v=${ver(`3d/${module}.js`)}"></script>` : ""}
 </head>
 <body class="${bodyClass}" data-scene="${scene || "page"}"${cursor ? " data-cursor" : ""}>
-<div class="tx tx-in-${enter}" aria-hidden="true"><i class="tx-l"></i><i class="tx-r"></i><i class="tx-beam"></i></div>
-<div class="tx-out" aria-hidden="true"><i class="tx-l"></i><i class="tx-r"></i></div>
+<div class="tx tx-in-${enter}" aria-hidden="true"><i class="tx-l"></i><i class="tx-r"></i><b class="tx-label"></b></div>
+<div class="tx-out" aria-hidden="true"><i class="tx-l"></i><i class="tx-r"></i><b class="tx-label"></b></div>
 ${cursor ? '<div class="cursor" aria-hidden="true"><i></i></div>' : ""}
 <a class="skip" href="#main">Skip to content</a>
 <div class="progress" aria-hidden="true"></div>
@@ -81,7 +81,6 @@ ${cursor ? '<div class="cursor" aria-hidden="true"><i></i></div>' : ""}
     <nav class="nav" id="nav" aria-label="Main">
 ${SCENES.map(([k, href, label]) => `      <a href="${href}" data-tx${k === scene ? ' class="on" aria-current="page"' : ""}${k === "contact" ? ' data-pill' : ""}>${label}</a>`).join("\n")}
     </nav>
-    <button class="snd" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on"><svg class="snd-i" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="snd-w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="snd-x" d="m16 9 5 6m0-6-5 6"/></svg><span class="snd-t">Sound</span></button>
     <button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Open menu">
       <span></span><span></span>
     </button>
@@ -90,7 +89,7 @@ ${SCENES.map(([k, href, label]) => `      <a href="${href}" data-tx${k === scene
 <main id="main">
 ${body}
 </main>
-${scene && scene !== "studio" ? '<a class="to-studio" href="/" data-tx><span aria-hidden="true">&larr;</span> <span class="ts-l">Back to studio</span> <kbd>Esc</kbd></a>' : ""}
+${scene && scene !== "studio" ? '<a class="to-studio" href="/" data-back><span class="ts-i" aria-hidden="true">&larr;</span> <span class="ts-l">Back to studio</span> <kbd>Esc</kbd></a>' : ""}
 <footer class="foot">
   <div class="wrap foot-cta">
     <p class="foot-big">Have a project in mind?</p>
@@ -114,10 +113,10 @@ ${services.map((sv) => `          <li><a href="/services/${sv.slug}">${esc(sv.ti
       <div>
         <h2>Studio</h2>
         <ul class="foot-links">
-          <li><a href="/#work">Recent work</a></li>
-          <li><a href="/#social">Instagram we run</a></li>
-          <li><a href="/#process">Process</a></li>
-          <li><a href="/#faq">FAQ</a></li>
+          <li><a href="/work">Our work</a></li>
+          <li><a href="/process">How we work</a></li>
+          <li><a href="/about#instagram">Instagram we run</a></li>
+          <li><a href="/about#faq">FAQ</a></li>
           <li><a href="/start-project">Start a project</a></li>
         </ul>
       </div>
@@ -336,55 +335,8 @@ ${items
 </div>`;
 }
 
-function contactForm(selected = "", { twoStep = false } = {}) {
-  return `<form class="wa-form" data-wa="${site.whatsapp}"${twoStep ? " data-two-step" : ""} novalidate>
-  <label><span>Your name</span>
-    <input name="name" autocomplete="name" required placeholder="e.g. Priya Sharma">
-  </label>
-  <label><span>Business name <span class="opt">(optional)</span></span>
-    <input name="business" autocomplete="organization" placeholder="e.g. Sharma Sweets">
-  </label>
-  <fieldset>
-    <legend>What do you need?</legend>
-    <div class="chips">
-${services
-  .map(
-    (s) =>
-      `      <label class="chip"><input type="checkbox" name="need" value="${esc(s.title)}"${s.slug === selected ? " checked" : ""}><span>${esc(s.short)}</span></label>`
-  )
-  .join("\n")}
-      <label class="chip"><input type="checkbox" name="need" value="Not sure yet"><span>Not sure yet</span></label>
-    </div>
-  </fieldset>
-  <fieldset>
-    <legend>When do you need it? <span class="opt">(optional)</span></legend>
-    <div class="chips">
-      <label class="chip"><input type="radio" name="when" value="This month"><span>This month</span></label>
-      <label class="chip"><input type="radio" name="when" value="In 1–2 months"><span>In 1–2 months</span></label>
-      <label class="chip"><input type="radio" name="when" value="Just exploring"><span>Just exploring</span></label>
-    </div>
-  </fieldset>
-  <fieldset>
-    <legend>What do you already have? <span class="opt">(optional)</span></legend>
-    <div class="chips">
-      <label class="chip"><input type="checkbox" name="have" value="Logo"><span>Logo</span></label>
-      <label class="chip"><input type="checkbox" name="have" value="Product photos"><span>Product photos</span></label>
-      <label class="chip"><input type="checkbox" name="have" value="Domain name"><span>Domain name</span></label>
-      <label class="chip"><input type="checkbox" name="have" value="Instagram page"><span>Instagram page</span></label>
-    </div>
-  </fieldset>
-  <label><span>Tell us a little about it</span>
-    <textarea name="message" rows="4" placeholder="What does your business do, and what should the project achieve?"></textarea>
-  </label>
-  <p class="form-error" role="alert" hidden>Add your name so we know who we're talking to.</p>
-  <div class="wa-preview" aria-hidden="true">
-    <div class="wa-bar"><img src="/mark-64.png" width="28" height="28" alt=""><span><strong>NexForge Studio</strong><small>Your message preview</small></span></div>
-    <div class="wa-chat"><p class="wa-bubble"><span class="wa-text"></span><time></time></p></div>
-  </div>
-  <button class="btn" type="submit">${twoStep ? "Finish the brief" : `${waIcon} Send on WhatsApp`}</button>
-  ${twoStep ? `<div class="wa-ready" hidden><p class="wa-ready-t">Great. Let's make it happen.</p><a class="btn wa-send" href="${wa()}" target="_blank" rel="noopener">${waIcon} Send your project brief</a><button class="wa-edit" type="button">Edit the brief</button></div>` : ""}
-  <p class="form-note">Opens WhatsApp with your message filled in. Prefer email? <a href="mailto:${site.email}">${site.email}</a></p>
-</form>`;
+function contactForm(selected = "") {
+  return briefForm(selected);
 }
 
 const icon = (d) => `<svg class="r-icon" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -427,6 +379,77 @@ const svScene = {
         <div class="ly ly4 ring-ui"></div>`,
 };
 
+// The project brief: every field becomes one line of a clean WhatsApp message
+function briefForm(selected = "") {
+  return `<form class="wa-form brief" data-wa="${site.whatsapp}" novalidate>
+  <div class="f-row">
+    <label class="f"><span class="f-l">Your name <b class="req">required</b></span>
+      <input name="name" autocomplete="name" required placeholder="e.g. Priya Sharma" aria-describedby="err-name">
+      <span class="f-err" id="err-name" hidden>Add your name so we know who we're talking to.</span>
+    </label>
+    <label class="f"><span class="f-l">Business name <span class="opt">optional</span></span>
+      <input name="business" autocomplete="organization" placeholder="e.g. Sharma Sweets">
+    </label>
+  </div>
+  <fieldset class="f" aria-describedby="err-need">
+    <legend class="f-l">What do you need? <b class="req">required</b></legend>
+    <div class="chips">
+${services.map((s) => `      <label class="chip"><input type="checkbox" name="need" value="${esc(cap(s.title))}"${s.slug === selected ? " checked" : ""}><span>${esc(s.short)}</span></label>`).join("\n")}
+      <label class="chip"><input type="checkbox" name="need" value="Not sure yet"><span>Not sure yet</span></label>
+    </div>
+    <span class="f-err" id="err-need" hidden>Pick at least one, or "Not sure yet".</span>
+  </fieldset>
+  <fieldset class="f" aria-describedby="err-when">
+    <legend class="f-l">When do you need it? <b class="req">required</b></legend>
+    <div class="chips">
+${["As soon as possible", "This month", "In 1–2 months", "Just exploring"].map((v) => `      <label class="chip"><input type="radio" name="when" value="${v}"><span>${v}</span></label>`).join("\n")}
+    </div>
+    <span class="f-err" id="err-when" hidden>Pick a rough timeline.</span>
+  </fieldset>
+  <label class="f"><span class="f-l">Current website or Instagram <span class="opt">optional</span></span>
+    <input name="link" inputmode="url" autocomplete="url" placeholder="e.g. yourshop.com or @yourshop">
+  </label>
+  <label class="f"><span class="f-l">Tell us about the project <b class="req">required</b></span>
+    <textarea name="message" rows="4" required placeholder="What does your business do, and what should this project achieve?" aria-describedby="err-message"></textarea>
+    <span class="f-err" id="err-message" hidden>A line or two is enough: what should the project do for you?</span>
+  </label>
+  <div class="wa-preview" aria-hidden="true">
+    <div class="wa-bar"><img src="/mark-64.png" width="28" height="28" alt=""><span><strong>NexForge Studio</strong><small>Your message preview</small></span></div>
+    <div class="wa-chat"><p class="wa-bubble"><span class="wa-text"></span><time></time></p></div>
+  </div>
+  <button class="btn btn-send" type="submit">${waIcon} Send your project brief</button>
+  <p class="form-note">Opens WhatsApp with your brief filled in, ready to send to +91 ${site.whatsapp.slice(2, 7)} ${site.whatsapp.slice(7)}. Prefer email? <a href="mailto:${site.email}">${site.email}</a></p>
+  <div class="x-sent" role="status" hidden>
+    <p class="x-sent-k">Brief ready</p>
+    <p class="x-sent-t">Great. Let's make it happen.</p>
+    <p class="x-sent-d">WhatsApp has opened with your brief. Press send there and we'll reply with next steps and a clear quote.</p>
+    <div class="actions"><a class="btn wa-send" href="${wa()}" target="_blank" rel="noopener">${waIcon} Open WhatsApp again</a><button class="btn btn-ghost wa-edit" type="button">Edit the brief</button></div>
+  </div>
+</form>`;
+}
+
+// ---------- v5: shared bits ----------
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+const svcName = (s) => esc(cap(s.title)).replace(" and ", " &amp; ");
+const DESTS5 = [
+  ["work", "/work", "See our work", "The showroom", "Seven real projects, live sites and what we delivered."],
+  ["services", "/services", "What we do", "The workshop", "Websites, custom software, social media and branding."],
+  ["process", "/process", "How we work", "Four stages", "Discovery, planning, design and development, launch and support."],
+  ["start", "/start-project", "Start a project", "The project desk", "Send us your brief on WhatsApp in under two minutes."],
+];
+const xHead = (k, title, id, sub = "", tag = "h1") => `<header class="x-head">
+    <p class="x-k">${k}</p>
+    <${tag} class="x-t" id="${id}">${title}</${tag}>
+    ${sub ? `<p class="x-s">${esc(sub)}</p>` : ""}
+  </header>`;
+const xEnd = (title, primary = ["/start-project", "Start a project"]) => `<section class="x-end" aria-labelledby="end-h">
+  <div class="wrap x-end-in">
+    <h2 class="x-end-t" id="end-h">${title}</h2>
+    <div class="actions"><a class="btn" href="${primary[0]}" data-tx>${primary[1]}</a><a class="btn btn-ghost" href="${wa("Hi NexForge, I'd like to talk about a project.")}" target="_blank" rel="noopener">${waIcon} Chat on WhatsApp</a></div>
+  </div>
+</section>`;
+
+// ---------- Home: the studio ----------
 const home = layout({
   path: "/",
   title: "NexForge Studio | We forge digital experiences",
@@ -445,183 +468,24 @@ const home = layout({
     <div class="studio-head">
       <p class="eyebrow"><span class="dot"></span>Digital studio · Nashik, India</p>
       <h1 id="studio-h" class="studio-h">We forge digital experiences<i>.</i></h1>
+      <p class="studio-hint"><span class="hint-d">Drag an object onto the screen, or click it.</span><span class="hint-m">Tap an object to step inside.</span></p>
     </div>
     <p class="studio-say" aria-live="polite"><span></span></p>
     <nav class="dests" aria-label="Explore the studio">
-${[["work", "/work", "See our work", "The showroom"], ["services", "/services", "What we do", "The workshop"], ["process", "/process", "How we work", "Four stages"], ["start", "/start-project", "Start a project", "The project desk"]]
-  .map(([k, href, t, sub], i) => `      <a class="dest dest-${k}" data-dest="${k}" href="${href}"><small>${pad(i + 1)} · ${sub}</small><strong>${t}</strong></a>`)
-  .join("\n")}
+${DESTS5.map(([k, href, t, sub], i) => `      <a class="dest dest-${k}" data-dest="${k}" href="${href}"><small>${pad(i + 1)} · ${sub}</small><strong>${t}</strong></a>`).join("\n")}
     </nav>
-    <p class="studio-hint"><span class="hint-d">Drag an object onto the screen, or click it</span><span class="hint-m">Tap an object, or drag it onto the screen</span></p>
-    <button class="skip-intro" type="button">Skip intro</button>
-    <a class="studio-scroll" href="#work"><span>Scroll to explore everything</span><i aria-hidden="true"></i></a>
+    <button class="skip-intro" type="button">Skip intro <span aria-hidden="true">&rarr;</span></button>
   </div>
+  <a class="studio-scroll" href="#directory"><span>Or go straight there</span><i aria-hidden="true"></i></a>
 </section>
 
-<div class="marquee" aria-label="Brands we have worked with">
-  <div class="marquee-track">
-${[0, 1].map((k) => `    <ul role="list"${k ? ' aria-hidden="true"' : ""}>${[...work.map((w) => w.name), ...social.filter((a) => !work.some((w) => w.name === a.name)).map((a) => a.name)].map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`).join("\n")}
-  </div>
-</div>
-
-<nav class="secnav" aria-label="Sections on this page">
-  <ul>
-    <li><a href="#work">Work</a></li>
-    <li><a href="#services">Services</a></li>
-    <li><a href="#why">Why us</a></li>
-    <li><a href="#process">Process</a></li>
-    <li><a href="#social">Instagram</a></li>
-    <li><a href="#faq">FAQ</a></li>
-    <li><a href="#contact">Contact</a></li>
-  </ul>
-</nav>
-
-<section class="sec sec-work" id="work" aria-labelledby="work-h">
+<section class="x-dir" id="directory" aria-labelledby="dir-h">
   <div class="wrap">
-    ${sh("(01) Selected work", "Work that's <em>live</em> right now.", "work-h", "Real projects for real businesses. Open any of them and try it yourself.")}
-    <ol class="pj-list" role="list">
-${portfolio
-  .map(
-    (w, i) => `      <li class="pj${i % 2 ? " flip" : ""}">
-        <a class="pj-stage" href="${esc(w.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" data-tilt>
-          <span class="pj-glow"></span>
-          <span class="pj-num">${pad(i + 1)}</span>
-          <span class="pj-dev">
-            <span class="pj-screen"><img data-shot src="/${esc(w.shots.mobile)}" alt="" width="540" height="929" loading="${i < 2 ? "eager" : "lazy"}" decoding="async"></span>
-          </span>
-          <span class="pj-url"><i></i>${esc(domain(w.url))}</span>
-        </a>
-        <div class="pj-copy">
-          <p class="pj-cat"><span>${pad(i + 1)}</span>${esc(w.category)}</p>
-          <h3>${esc(w.name)}</h3>
-          <p class="pj-desc">${esc(w.desc || "")}</p>
-          ${w.tags ? `<ul class="pj-tags" role="list">${w.tags.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
-          <a class="pj-go" href="${esc(w.url)}" target="_blank" rel="noopener">Visit Live Website <span class="pj-arrow">${extIcon}</span></a>
-        </div>
-      </li>`
-  )
-  .join("\n")}
+    ${xHead("(Directory) Everything in the studio", "Straight to <em>the point.</em>", "dir-h", "Prefer to skip the tour? Every room is one tap away.", "h2")}
+    <ol class="x-dir-list" role="list">
+${DESTS5.map(([k, href, t, sub, d], i) => `      <li><a class="x-dir-row" href="${href}" data-tx><span class="x-dir-n">${pad(i + 1)}</span><span class="x-dir-c"><small>${sub}</small><strong>${t}</strong><span>${esc(d)}</span></span><span class="x-dir-a" aria-hidden="true">&rarr;</span></a></li>`).join("\n")}
+      <li><a class="x-dir-row" href="/about" data-tx><span class="x-dir-n">05</span><span class="x-dir-c"><small>The studio</small><strong>About NexForge</strong><span>Less noise, more impact: who we are, the Instagram we run, and answers to common questions.</span></span><span class="x-dir-a" aria-hidden="true">&rarr;</span></a></li>
     </ol>
-${extra
-  .map(
-    (w) => `    <a class="pj-extra" href="${esc(w.url || wa(`Hi NexForge, I'd like a demo of ${w.name}.`))}" target="_blank" rel="noopener">
-      <span class="pj-extra-art">${w.art ? arts[w.art] || "" : ""}</span>
-      <span class="pj-extra-copy"><small>${esc(w.category)}</small><strong>${esc(w.name)}</strong><span>${esc(w.desc || "")}</span></span>
-      <span class="pj-go">${w.url ? "Visit Live Website" : "Ask for a demo"} <span class="pj-arrow">${extIcon}</span></span>
-    </a>`
-  )
-  .join("\n")}
-  </div>
-</section>
-
-<section class="sec sec-services" id="services" aria-labelledby="services-h">
-  <div class="wrap">
-    ${sh("(02) Services", "Four crafts. <em>One</em> team.", "services-h", "Pick one, or let us suggest where to start.")}
-    <ul class="sv-grid" role="list">
-${services
-  .map(
-    (s, i) => `      <li class="sv sv-${s.slug}">
-        <div class="sv-scene" aria-hidden="true"><div class="sv-iso">
-        ${svScene[s.slug] || ""}
-        </div></div>
-        <div class="sv-copy">
-          <p class="sv-n">${pad(i + 1)}</p>
-          <h3><a href="/services/${s.slug}">${esc(s.title[0].toUpperCase() + s.title.slice(1)).replace(" and ", " &amp; ")}</a></h3>
-          <p class="sv-d">${esc(s.desc)}</p>
-          <ul class="sv-caps" role="list">${s.capabilities.slice(0, 4).map(([t]) => `<li>${esc(t)}</li>`).join("")}</ul>
-          <div class="sv-cta">
-            <a class="btn btn-sm" href="/start-project?service=${s.slug}">Start a ${esc(projectNoun[s.slug] || "")} project</a>
-            <a class="sv-more" href="/services/${s.slug}">How we work<span class="sr-only"> on ${esc(s.title)}</span> &rarr;</a>
-          </div>
-        </div>
-      </li>`
-  )
-  .join("\n")}
-    </ul>
-  </div>
-</section>
-
-<section class="sec sec-why" id="why" aria-labelledby="why-h">
-  <div class="wrap">
-    <p class="sh-k">(03) Why NexForge</p>
-    <h2 class="why-t" id="why-h"><span>Less noise.</span> <span class="o">More impact.</span></h2>
-    <ol class="why3" role="list">
-${reasons.map(([t, d], i) => `      <li><span class="why-n" aria-hidden="true">${pad(i + 1)}</span><h3>${esc(t === "You talk to the builders" ? "You talk directly to the builders" : t)}.</h3><p>${esc(d)}</p></li>`).join("\n")}
-    </ol>
-  </div>
-</section>
-
-<section class="sec sec-process" id="process" aria-labelledby="process-h">
-  <div class="wrap">
-    ${sh("(04) Process", "From first message to <em>launch.</em>", "process-h")}
-    <ol class="tl" role="list">
-      <span class="tl-line" aria-hidden="true"><span></span></span>
-${steps.map(([t, d], i) => `      <li><span class="tl-dot" aria-hidden="true">${pad(i + 1)}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></li>`).join("\n")}
-    </ol>
-  </div>
-</section>
-
-<section class="sec sec-ig" id="social" aria-labelledby="social-h">
-  <div class="wrap">
-    ${sh("(05) Instagram &amp; creative", "Feeds we <em>plan, shoot</em> and run.", "social-h", "Posts, reels and creatives we make every week for these brands.")}
-    <ul class="ig-float" role="list">
-${social
-  .map(
-    (a, i) => `      <li class="igc" style="--d:${i}">
-        <a href="https://instagram.com/${esc(a.handle)}" target="_blank" rel="noopener" data-tilt>
-          <span class="igc-top">${igIconRaw}<em>@${esc(a.handle)}</em><span class="igc-dots"><i></i><i></i><i></i></span></span>
-          <span class="igc-img"><img src="/${esc(a.image)}" alt="Recent posts on @${esc(a.handle)}" width="1096" height="480" loading="lazy" decoding="async"></span>
-          <span class="igc-meta"><small>${esc(a.category)}</small><strong>${esc(a.name)}</strong><span class="pj-go">View on Instagram <span class="pj-arrow">${extIcon}</span></span></span>
-        </a>
-      </li>`
-  )
-  .join("\n")}
-    </ul>
-    <a class="ig-studio" href="https://instagram.com/${site.instagram}" target="_blank" rel="noopener">
-      <span class="ig-ring"><img src="/mark-192.png" width="72" height="72" alt=""></span>
-      <span class="ig-studio-copy">
-        <small>Follow the studio</small>
-        <strong>@${site.instagram}</strong>
-        <span>Behind the scenes, new launches and work in progress.</span>
-      </span>
-      <span class="btn ig-btn">${igIconRaw} Follow on Instagram</span>
-    </a>
-  </div>
-</section>
-
-<section class="sec sec-faq" id="faq" aria-labelledby="faq-h">
-  <div class="wrap faq-wrap">
-    ${sh("(06) FAQ", "Questions people <em>ask.</em>", "faq-h")}
-    <div class="faq">
-${faqs.map(([q, a]) => `      <details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("\n")}
-    </div>
-  </div>
-</section>
-
-<section class="end-cta" aria-labelledby="end-h">
-  <div class="end-glow" aria-hidden="true"></div>
-  <div class="wrap end-in">
-    <p class="sh-k">(07) Start a project</p>
-    <h2 class="mega end-t" id="end-h">Let's build something that <span class="o">stands out.</span></h2>
-    <div class="actions">
-      <a class="btn" href="/start-project">Start a Project</a>
-      <a class="btn btn-ghost" href="${wa("Hi NexForge, I'd like to talk about a project.")}" target="_blank" rel="noopener">${waIcon} Chat on WhatsApp</a>
-    </div>
-    <ul class="end-contacts" role="list">
-      <li><small>WhatsApp</small><a href="${wa()}" target="_blank" rel="noopener">+91 ${site.whatsapp.slice(2, 7)} ${site.whatsapp.slice(7)}</a></li>
-      <li><small>Email</small><a href="mailto:${site.email}">${site.email}</a></li>
-      <li><small>Instagram</small><a href="https://instagram.com/${site.instagram}" target="_blank" rel="noopener">@${site.instagram}</a></li>
-    </ul>
-  </div>
-</section>
-
-<section class="sec contact tone-contact" id="contact" aria-labelledby="contact-h">
-  <div class="wrap contact-in">
-    <div class="block-head">
-      <h2 id="contact-h">Tell us what you're building</h2>
-      <p>Fill this in and it opens WhatsApp with your message ready to send.</p>
-    </div>
-    ${contactForm()}
   </div>
 </section>
 `,
@@ -727,93 +591,96 @@ ${services
   });
 }
 
-// ---------- Destination pages ----------
+// ---------- v5: destination pages ----------
 const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 const showOrder = ["Sanskriti Art", "Vaishnavi E-Mart", "Astrodisha", "OMR Checker", "SCC Portal", "Forever Handy", "Beast Algo"];
 const showroomItems = showOrder.map((n) => work.find((w) => w.name === n)).filter(Boolean);
-const deskShot = (u) => `https://s0.wp.com/mshots/v1/${encodeURIComponent(u)}?w=1200&h=750`;
-const exVisual = (w, eager) => {
-  const browser = w.url
-    ? `<span class="ex-browser"><span class="ex-bar"><i></i><i></i><i></i><em>${esc(domain(w.url))}</em></span><span class="ex-view"><img data-desk src="${deskShot(w.url)}" alt="" width="1200" height="750" loading="${eager ? "eager" : "lazy"}" decoding="async"></span></span>`
-    : `<span class="ex-browser ex-art"><span class="ex-bar"><i></i><i></i><i></i><em>Private software · demo on request</em></span><span class="ex-view">${arts[w.art] || ""}</span></span>`;
-  const phone = w.shots && w.shots.mobile ? `<span class="ex-phone"><img src="/${esc(w.shots.mobile)}" alt="" width="540" height="929" loading="${eager ? "eager" : "lazy"}" decoding="async"></span>` : "";
-  return browser + phone;
-};
-const exLink = (w) =>
-  w.url
-    ? `<a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener">Visit live website ${extIcon}<span class="sr-only"> (opens ${esc(domain(w.url))} in a new tab)</span></a>`
-    : `<a class="btn" href="${wa(`Hi NexForge, I'd like a demo of ${w.name}.`)}" target="_blank" rel="noopener">${waIcon} Ask for a demo</a>`;
+const deskShot = (u) => `https://s0.wp.com/mshots/v1/${encodeURIComponent(u)}?w=1280&h=800`;
+
+function exhibit(w, i) {
+  const id = slug(w.name);
+  const eager = i < 2;
+  const phone = w.shots && w.shots.mobile
+    ? `<span class="x-ex-phone"><img src="/${w.shots.mobile}" alt="${esc(w.name)} on a phone" width="540" height="929" loading="${eager ? "eager" : "lazy"}" decoding="async"></span>`
+    : "";
+  const desk = w.url
+    ? `<span class="x-ex-browser" aria-hidden="true"><span class="x-bar"><i></i><i></i><i></i><em>${esc(domain(w.url))}</em></span><span class="x-view"><img data-desk src="${deskShot(w.url)}" alt="" width="1280" height="800" loading="${eager ? "eager" : "lazy"}" decoding="async"></span></span>`
+    : w.art && arts[w.art]
+      ? `<span class="x-ex-browser is-art" aria-hidden="true"><span class="x-bar"><i></i><i></i><i></i><em>Private tool</em></span><span class="x-view">${arts[w.art]}</span></span>`
+      : "";
+  return `  <article class="x-ex${i % 2 ? " flip" : ""}${w.url ? "" : " is-private"}" id="${id}" aria-labelledby="${id}-h">
+    <div class="x-ex-stage">
+      <div class="x-ex-plinth" aria-hidden="true"></div>
+      <div class="x-ex-devices${phone ? "" : " no-phone"}">${desk}${phone}</div>
+    </div>
+    <div class="x-ex-copy">
+      <p class="x-ex-n"><span>${pad(i + 1)}</span> / ${pad(showroomItems.length)} · ${esc(w.category)}</p>
+      <h2 id="${id}-h">${esc(w.name)}</h2>
+      <p class="x-ex-d">${esc(w.desc || "")}</p>
+      ${w.tags ? `<h3 class="x-mini">What NexForge delivered</h3><ul class="x-tags" role="list">${w.tags.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      <div class="actions">${
+        w.url
+          ? `<a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener">Visit live website ${extIcon}<span class="sr-only"> (opens ${esc(domain(w.url))} in a new tab)</span></a>`
+          : `<a class="btn btn-ghost" href="${wa(`Hi NexForge, I'd like to see a demo of ${w.name}.`)}" target="_blank" rel="noopener">${waIcon} Ask for a demo</a>`
+      }</div>
+    </div>
+  </article>`;
+}
 
 const workPage = layout({
   path: "/work",
   title: "The showroom: our work | NexForge Studio",
-  description: "Real websites, stores and software NexForge Studio has built: Sanskriti Art, Vaishnavi E-Mart, Astrodisha, OMR Checker, SCC Portal, Forever Handy and Beast Algo.",
+  description: "Real projects by NexForge Studio: online stores, web apps and software for businesses in Nashik and across India, with links to the live sites.",
   bodyClass: "is-showroom",
   scene: "work",
   enter: "curtain",
   cursor: true,
   body: `
-<section class="showroom" aria-labelledby="sr-h">
-  <div class="sr-stage" aria-hidden="true"><span class="sr-spot"></span><span class="sr-floor"></span></div>
-  <div class="wrap sr-head">
-    <p class="sh-k">(Showroom) Selected work</p>
-    <h1 class="sh-t" id="sr-h">See our <em>work.</em></h1>
-    <p class="sh-s">${showroomItems.length} real projects for real businesses. Step closer to any of them, then open the live site.</p>
-  </div>
-  <div class="sr-hall" data-showroom>
-    <ol class="sr-track" role="list">
-${showroomItems
-  .map(
-    (w, i) => `      <li class="ex" id="${slug(w.name)}" data-i="${i}">
-        <button class="ex-card" type="button" aria-label="Step closer to ${esc(w.name)}">
-          <span class="ex-visual">${exVisual(w, i < 3)}</span>
-          <span class="ex-plate"><small>${pad(i + 1)} · ${esc(w.category)}</small><strong>${esc(w.name)}</strong></span>
-        </button>
-      </li>`
-  )
-  .join("\n")}
-    </ol>
-    <div class="sr-ctrl">
-      <button class="car-btn sr-prev" type="button" aria-label="Previous project">${arrow("prev")}</button>
-      <span class="sr-count" aria-live="polite"><b>01</b> / ${pad(showroomItems.length)}</span>
-      <button class="car-btn sr-next" type="button" aria-label="Next project">${arrow("next")}</button>
-    </div>
-  </div>
-  <div class="wrap sr-info">
-${showroomItems
-  .map(
-    (w, i) => `    <div class="sr-about" data-i="${i}"${i ? " hidden" : ""}>
-      <p class="pj-cat"><span>${pad(i + 1)}</span>${esc(w.category)}</p>
-      <h2>${esc(w.name)}</h2>
-      <p class="pj-desc">${esc(w.desc || "")}</p>
-      <div class="actions"><button class="btn btn-ghost sr-closer" type="button">Step closer</button>${exLink(w)}</div>
-    </div>`
-  )
-  .join("\n")}
+<section class="x-hero x-hero-work" aria-labelledby="sr-h">
+  <div class="x-spot" aria-hidden="true"></div>
+  <div class="wrap">
+    ${xHead("(The showroom) Selected work", "See our <em>work.</em>", "sr-h", "Seven real projects for real businesses. Every screen here is the actual site, and every link goes to it.")}
+    <nav class="x-index" aria-label="Projects">
+      <ol role="list">${showroomItems.map((w, i) => `<li><a href="#${slug(w.name)}"><span>${pad(i + 1)}</span>${esc(w.name)}</a></li>`).join("")}</ol>
+    </nav>
   </div>
 </section>
-
-<div class="ex-detail" role="dialog" aria-modal="true" aria-label="Project details" hidden>
-  <div class="ex-detail-in">
-${showroomItems
-  .map(
-    (w, i) => `    <article class="ex-full" data-slug="${slug(w.name)}" hidden>
-      <div class="ex-full-visual">${exVisual(w, false)}</div>
-      <div class="ex-full-copy">
-        <p class="pj-cat"><span>${pad(i + 1)}</span>${esc(w.category)}</p>
-        <h2>${esc(w.name)}</h2>
-        <p class="pj-desc">${esc(w.desc || "")}</p>
-        ${w.tags ? `<p class="feat-label">Services delivered</p><ul class="pj-tags" role="list">${w.tags.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
-        <div class="actions">${exLink(w)}<button class="btn btn-ghost ex-back" type="button">Back to showroom</button></div>
-        ${w.url ? `<p class="ex-note">Opens ${esc(domain(w.url))} in a new tab.</p>` : ""}
-      </div>
-    </article>`
-  )
-  .join("\n")}
+<div class="x-show">
+  <div class="wrap">
+${showroomItems.map(exhibit).join("\n")}
   </div>
 </div>
+${xEnd("Your project <em>could be next.</em>")}
 `,
 });
+
+// Workshop: four stations, each with its own composition
+const stationArt = {
+  "website-development": `<div class="ws-art ws-web" aria-hidden="true">
+        <span class="ws-ph p1"><img src="/shot-vaishnavi-mobile.jpg" alt="" width="540" height="929" loading="lazy" decoding="async"></span>
+        <span class="ws-ph p2"><img src="/shot-sanskriti-mobile.jpg" alt="" width="540" height="929" loading="lazy" decoding="async"></span>
+        <span class="ws-ph p3"><img src="/shot-foreverhandy-mobile.jpg" alt="" width="540" height="929" loading="lazy" decoding="async"></span>
+      </div>`,
+  "custom-software": `<div class="ws-art ws-soft" aria-hidden="true">
+        <span class="ws-dash"><span class="ws-side"><b></b><b></b><b class="on"></b><b></b></span><span class="ws-main"><span class="ws-kpis"><b><i>Students</i></b><b><i>Fees</i></b><b class="hot"><i>Results</i></b></span><span class="ws-chart"><i style="--h:42%"></i><i style="--h:68%"></i><i style="--h:54%"></i><i style="--h:88%" class="hot"></i><i style="--h:61%"></i><i style="--h:74%"></i></span><span class="ws-rows"><b></b><b></b><b></b></span></span></span>
+        <span class="ws-ph p-soft"><img src="/shot-scc-mobile.jpg" alt="" width="540" height="929" loading="lazy" decoding="async"></span>
+      </div>`,
+  "social-media-management": `<div class="ws-art ws-social" aria-hidden="true">
+${social.map((a, i) => `        <span class="ws-strip s${i + 1}"><span class="ws-strip-h"><i></i>@${esc(a.handle)}</span><img src="/${a.image}" alt="" width="1096" height="480" loading="lazy" decoding="async"></span>`).join("\n")}
+      </div>`,
+  "branding-creative": `<div class="ws-art ws-brand" aria-hidden="true">
+        <span class="ws-mark"><img src="/mark-192.png" alt="" width="192" height="192" loading="lazy"></span>
+        <span class="ws-type"><b>Aa</b><i>Archivo · Instrument Serif</i></span>
+        <span class="ws-sw"><b style="--c:#11100F"></b><b style="--c:#1B1A19"></b><b style="--c:#F4EFE6"></b><b style="--c:#A8A49E"></b><b style="--c:#FF6A3D"></b></span>
+        <span class="ws-word">NexForge</span>
+      </div>`,
+};
+const stationNote = {
+  "website-development": "Real stores we built: Vaishnavi E-Mart, Sanskriti Art and Forever Handy.",
+  "custom-software": "Inspired by the SCC Portal we run for a coaching institute. The phone is the real app.",
+  "social-media-management": "Real feeds we plan and post for: these are their actual posts.",
+  "branding-creative": "Our own identity, built in-house: mark, type, colour and voice.",
+};
 
 const servicesIndex = layout({
   path: "/services",
@@ -824,55 +691,59 @@ const servicesIndex = layout({
   enter: "door",
   cursor: true,
   body: `
-<section class="workshop" aria-labelledby="ws-h">
+<section class="x-hero x-hero-ws" aria-labelledby="ws-h">
   <div class="wrap">
-    <header class="sh">
-      <p class="sh-k">(Workshop) What we do</p>
-      <h1 class="sh-t" id="ws-h">Four stations. <em>One</em> team.</h1>
-      <p class="sh-s">Each station is one service. Open one to see what we build, how the work runs, and start that project.</p>
-    </header>
-    <ul class="stations" role="list">
-${services
-  .map(
-    (s, i) => `      <li class="st sv sv-${s.slug}" id="${s.slug}">
-        <button class="st-card" type="button" aria-haspopup="dialog" data-panel="${s.slug}">
-          <span class="sv-scene st-scene" aria-hidden="true"><span class="sv-iso">${svScene[s.slug] || ""}</span></span>
-          <span class="st-copy"><span class="sv-n">${pad(i + 1)}</span><strong>${esc(s.title[0].toUpperCase() + s.title.slice(1)).replace(" and ", " &amp; ")}</strong><span class="sv-d">${esc(s.desc)}</span><span class="st-open">Open station <span aria-hidden="true">&rarr;</span></span></span>
-        </button>
-      </li>`
-  )
-  .join("\n")}
-    </ul>
+    ${xHead("(The workshop) What we do", "Four stations. <em>One team.</em>", "ws-h", "Each station is one thing we make. Walk through them, see real examples, and start the one you need.")}
+    <nav class="x-index x-index-ws" aria-label="Stations">
+      <ol role="list">${services.map((s, i) => `<li><a href="#${s.slug}"><span>${pad(i + 1)}</span>${esc(s.short)}</a></li>`).join("")}</ol>
+    </nav>
   </div>
 </section>
-<div class="st-panels" role="dialog" aria-modal="true" aria-label="Service details" hidden>
+<div class="x-stations">
 ${services
   .map((s, i) => {
     const rel = work.filter((w) => s.related.includes(w.name));
-    return `  <article class="st-panel" data-slug="${s.slug}" hidden>
-    <button class="st-close" type="button" aria-label="Close station">&times;</button>
-    <p class="sv-n">${pad(i + 1)} · Station</p>
-    <h2>${esc(s.title[0].toUpperCase() + s.title.slice(1)).replace(" and ", " &amp; ")}</h2>
-    <p class="st-tag">${esc(s.tagline)}</p>
-    <div class="st-grid">
-      <div><h3>What we build</h3><dl class="st-caps">${s.capabilities.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl></div>
-      <div><h3>How we work</h3><ol class="st-steps">${s.process.map(([t, d]) => `<li><strong>${esc(t)}</strong><span>${esc(d)}</span></li>`).join("")}</ol>
-        <h3>Sounds familiar?</h3><ul class="st-probs">${s.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>
+    return `  <section class="x-st x-st-${s.slug}${i % 2 ? " flip" : ""}" id="${s.slug}" aria-labelledby="${s.slug}-h">
+    <div class="wrap x-st-in">
+      <div class="x-st-stage">
+        <span class="x-st-num" aria-hidden="true">${pad(i + 1)}</span>
+        ${stationArt[s.slug] || ""}
+        <p class="x-st-note">${esc(stationNote[s.slug] || "")}</p>
+      </div>
+      <div class="x-st-copy">
+        <p class="x-k">Station ${pad(i + 1)}</p>
+        <h2 id="${s.slug}-h">${svcName(s)}</h2>
+        <p class="x-st-tag">${esc(s.tagline)}</p>
+        <h3 class="x-mini">What we build</h3>
+        <ul class="x-caps" role="list">${s.capabilities.map(([t, d]) => `<li><strong>${esc(t)}</strong><span>${esc(d)}</span></li>`).join("")}</ul>
+        <h3 class="x-mini">How it runs</h3>
+        <ol class="x-steps" role="list">${s.process.map(([t]) => `<li>${esc(t)}</li>`).join("")}</ol>
+        ${rel.length ? `<h3 class="x-mini">Real work</h3><ul class="x-tags x-tags-link" role="list">${rel.map((w) => `<li><a href="/work#${slug(w.name)}" data-tx>${esc(w.name)}</a></li>`).join("")}</ul>` : ""}
+        <div class="actions"><a class="btn" href="/start-project?service=${s.slug}" data-tx>Start this project</a><a class="btn btn-ghost" href="/services/${s.slug}">Full details</a></div>
+      </div>
     </div>
-    ${rel.length ? `<p class="feat-label">Related work</p><ul class="pj-tags" role="list">${rel.map((w) => `<li><a href="/work#${slug(w.name)}" data-tx>${esc(w.name)}</a></li>`).join("")}</ul>` : ""}
-    <div class="actions"><a class="btn" href="/start-project?service=${s.slug}" data-tx>Start this project</a><a class="btn btn-ghost" href="/services/${s.slug}">Full service page</a></div>
-  </article>`;
+  </section>`;
   })
   .join("\n")}
 </div>
+${xEnd("Not sure which station? <em>Ask us.</em>")}
 `,
 });
 
+// Process: an interactive four-stage timeline
 const stages = [
-  ["discovery", "Discovery", steps[0], ["A conversation with the people who will actually build it", "Questions about your business and your goal, not a template pitch", "On WhatsApp, a call, a video meeting, or in person in Nashik"]],
-  ["planning", "Planning", steps[1], ["Scope, timeline and cost in writing before any work starts", "Payment terms written into the quote, so you know what's due and when", "Larger software planned in stages"]],
-  ["build", "Design & development", steps[2], ["Progress you can see as we go", "Your feedback at each stage", "Built for phones first and quick to load"]],
-  ["launch", "Launch & support", steps[3], ["Hosting and domain set up for you, or connected to what you have", "Updates, fixes and improvements after launch", "A site you can keep changing, not one nobody can touch"]],
+  ["discovery", "Discovery", "Understand the business, the goal and what you need.", steps[0],
+    ["A WhatsApp message or a quick call about your business", "Questions about your goal, not a template pitch", "On WhatsApp, a call, a video meeting, or in person in Nashik"],
+    "You talk directly to the people who will build it."],
+  ["planning", "Planning", "Define the scope, the structure and the experience.", steps[1],
+    ["Scope, timeline and cost in writing before any work starts", "Payment terms written into the quote", "Larger software planned in stages"],
+    "A clear written quote, so nothing is a surprise later."],
+  ["build", "Design & development", "Design, build, test and refine with your feedback.", steps[2],
+    ["Progress you can see as we go", "Your feedback at each stage", "Built for phones first and quick to load"],
+    "You see it take shape and steer it as we go."],
+  ["launch", "Launch & support", "Go live, then maintain and support it.", steps[3],
+    ["Hosting and domain set up, or connected to what you have", "Updates, fixes and improvements after launch", "A site you can keep changing"],
+    "We stay on after launch, so it keeps working for you."],
 ];
 const stageArt = {
   discovery: `<span class="pa pa-brief"><span class="pa-env"><i class="pa-flap"></i></span><span class="pa-paper"><b></b><b></b><b></b><b></b></span><span class="pa-bubble">${waIcon}</span></span>`,
@@ -883,47 +754,53 @@ const stageArt = {
 const processPage = layout({
   path: "/process",
   title: "How we work | NexForge Studio",
-  description: "How a NexForge Studio project runs: discovery, a written quote, design and development with your feedback, then launch and support.",
+  description: "How a NexForge Studio project runs: discovery, planning, design and development with your feedback, then launch and support.",
   bodyClass: "is-process",
   scene: "process",
   enter: "sweep",
+  cursor: true,
   body: `
-<section class="pw-intro" aria-labelledby="pw-h">
+<section class="x-hero x-hero-pw" aria-labelledby="pw-h">
   <div class="wrap">
-    <p class="sh-k">(Process) How we work</p>
-    <h1 class="sh-t" id="pw-h">Four stages. <em>No surprises.</em></h1>
-    <p class="sh-s">From your first message to a live project, here's what happens and what you can expect at each step.</p>
+    ${xHead("(Four stages) How we work", "Four stages. <em>No surprises.</em>", "pw-h", "From your first message to a live project. Pick a stage to see what happens and what you can expect.")}
   </div>
 </section>
-<div class="pw" data-process>
-  <ol class="pw-rail" aria-hidden="true">${stages.map(([k, n], i) => `<li data-for="${k}"><span>${pad(i + 1)}</span>${esc(n)}</li>`).join("")}<span class="pw-fill"></span></ol>
+<section class="x-tl" data-timeline aria-label="Project stages">
+  <div class="wrap">
+    <div class="x-tl-track" role="tablist" aria-label="Stages">
+      <span class="x-tl-line" aria-hidden="true"><i></i></span>
+${stages.map(([k, n, short], i) => `      <button class="x-tl-node" type="button" role="tab" id="tab-${k}" aria-controls="${k}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-stage="${k}"><span class="x-tl-dot" aria-hidden="true">${pad(i + 1)}</span><strong>${esc(n)}</strong><small>${esc(short)}</small></button>`).join("\n")}
+    </div>
 ${stages
   .map(
-    ([k, n, [t, d], exp], i) => `  <section class="pw-stage" id="${k}" aria-labelledby="${k}-h">
-    <div class="wrap pw-in">
-      <div class="pw-art" aria-hidden="true">${stageArt[k]}</div>
-      <div class="pw-copy">
-        <p class="pw-n"><span>${pad(i + 1)}</span>${esc(n)}</p>
-        <h2 id="${k}-h">${esc(t)}</h2>
-        <p class="pw-d">${esc(d)}</p>
-        <h3>What you can expect</h3>
+    ([k, n, short, [t, d], exp, promise], i) => `    <section class="x-tl-panel" role="tabpanel" id="${k}" aria-labelledby="tab-${k}"${i ? " hidden" : ""}>
+      <div class="x-tl-art" aria-hidden="true">${stageArt[k]}</div>
+      <div class="x-tl-copy">
+        <p class="x-k">Stage ${pad(i + 1)} · ${esc(n)}</p>
+        <h2>${esc(t)}</h2>
+        <p class="x-tl-d">${esc(d)}</p>
+        <h3 class="x-mini">What you can expect</h3>
         <ul class="ticks">${exp.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        <p class="x-tl-promise">${esc(promise)}</p>
+        <div class="x-tl-nav">${i ? `<button class="btn btn-ghost btn-sm" type="button" data-go="${stages[i - 1][0]}">&larr; ${esc(stages[i - 1][1])}</button>` : ""}${i < 3 ? `<button class="btn btn-sm" type="button" data-go="${stages[i + 1][0]}">Next: ${esc(stages[i + 1][1])} &rarr;</button>` : `<a class="btn btn-sm" href="/start-project" data-tx>Start stage one</a>`}</div>
       </div>
-    </div>
-  </section>`
+    </section>`
   )
   .join("\n")}
-</div>
-<section class="end-cta" aria-labelledby="end-h">
-  <div class="end-glow" aria-hidden="true"></div>
-  <div class="wrap end-in">
-    <h2 class="mega end-t" id="end-h">Ready for <span class="o">step one?</span></h2>
-    <div class="actions"><a class="btn" href="/start-project" data-tx>Start a Project</a><a class="btn btn-ghost" href="${wa("Hi NexForge, I'd like to talk about a project.")}" target="_blank" rel="noopener">${waIcon} Chat on WhatsApp</a></div>
   </div>
 </section>
+${xEnd("Ready for <em>stage one?</em>")}
 `,
 });
 
+// About
+const principles = [
+  ["Built around real business needs", "We start from what the project has to achieve for you."],
+  ["Direct communication", "You talk to the people building it. No account managers."],
+  ["Custom, never templated", "Designed for your business, not dressed-up templates."],
+  ["Practical solutions", "The simplest thing that works, built to be easy to run."],
+  ["Support beyond launch", "Updates, fixes and improvements once you're live."],
+];
 const aboutPage = layout({
   path: "/about",
   title: "About NexForge Studio | Less noise. More impact.",
@@ -933,31 +810,30 @@ const aboutPage = layout({
   enter: "curtain",
   cursor: true,
   body: `
-<section class="ab-hero" aria-labelledby="ab-h">
-  <div class="ab-light" aria-hidden="true"></div>
+<section class="x-ab" aria-labelledby="ab-h">
   <div class="wrap">
-    <p class="sh-k">(About) NexForge Studio</p>
-    <h1 class="why-t ab-t" id="ab-h"><span>Less noise.</span> <span class="o">More impact.</span></h1>
-    <p class="ab-intro">NexForge Studio is a digital studio based in Nashik, Maharashtra. We build websites, online stores, custom software, social media and brands for businesses across India, and you talk directly to the people doing the work.</p>
+    <p class="x-k">(About) NexForge Studio · Nashik</p>
+    <h1 class="x-ab-t" id="ab-h"><span>Less noise.</span><span class="o">More impact.</span></h1>
+    <p class="x-ab-s">A digital studio in Nashik, Maharashtra. We build websites, online stores, custom software, social media and brands for businesses across India.</p>
   </div>
 </section>
-<section class="sec sec-why" aria-label="Our principles">
+<section class="x-pr" aria-label="How we work with you">
   <div class="wrap">
-    <ol class="why3" role="list">
-${reasons.map(([t, d], i) => `      <li><span class="why-n" aria-hidden="true">${pad(i + 1)}</span><h3>${esc(t === "You talk to the builders" ? "You talk directly to the builders" : t)}.</h3><p>${esc(d)}</p></li>`).join("\n")}
+    <ol class="x-pr-list" role="list">
+${principles.map(([t, d], i) => `      <li><span class="x-pr-n">${pad(i + 1)}</span><strong>${esc(t)}</strong><span>${esc(d)}</span></li>`).join("\n")}
     </ol>
   </div>
 </section>
 <section class="sec wall" id="instagram" aria-labelledby="wall-h">
   <div class="wrap">
-    ${sh("(Creative wall) Instagram", "Feeds we <em>plan, shoot</em> and run.", "wall-h", "Real accounts we create posts, reels and creatives for. Pick a frame to look closer.")}
+    ${xHead("(Creative wall) Instagram", "Feeds we <em>plan, shoot and run.</em>", "wall-h", "Real accounts we create posts, reels and creatives for. Pick a frame to look closer.", "h2")}
     <ul class="wall-grid" role="list">
 ${social
   .map(
-    (a, i) => `      <li class="wf" style="--d:${i}">
-        <button class="wf-frame" type="button" data-wall="${i}" aria-haspopup="dialog" aria-label="Look closer at @${esc(a.handle)}" data-tilt>
+    (a, i) => `      <li class="wf wf-${i + 1}">
+        <button class="wf-frame" type="button" data-wall="${i}" aria-haspopup="dialog">
           <span class="wf-pin" aria-hidden="true"></span>
-          <span class="igc-img"><img src="/${esc(a.image)}" alt="" width="1096" height="480" loading="lazy" decoding="async"></span>
+          <span class="wf-img"><img src="/${a.image}" alt="Recent posts from @${esc(a.handle)}" width="1096" height="480" loading="lazy" decoding="async"></span>
           <span class="wf-cap"><small>@${esc(a.handle)}</small><strong>${esc(a.name)}</strong><span>${esc(a.category)}</span></span>
         </button>
       </li>`
@@ -965,39 +841,33 @@ ${social
   .join("\n")}
     </ul>
     <a class="ig-studio" href="https://instagram.com/${site.instagram}" target="_blank" rel="noopener">
-      <span class="ig-ring"><img src="/mark-192.png" width="72" height="72" alt=""></span>
-      <span class="ig-studio-copy"><small>Follow the studio</small><strong>@${site.instagram}</strong><span>Behind the scenes, new launches and work in progress.</span></span>
-      <span class="btn ig-btn">${igIconRaw} Follow on Instagram</span>
+      <span class="ig-studio-mark"><img src="/mark-64.png" width="48" height="48" alt=""></span>
+      <span class="ig-studio-t"><small>Follow the studio</small><strong>@${site.instagram}</strong><span>Behind the scenes, new launches and work in progress.</span></span>
+      <span class="btn btn-sm">${igIcon} Follow on Instagram</span>
     </a>
   </div>
-</section>
-<div class="wall-zoom" role="dialog" aria-modal="true" aria-label="Instagram account" hidden>
+  <div class="wall-zoom" role="dialog" aria-modal="true" aria-label="Instagram account" hidden>
 ${social
   .map(
-    (a, i) => `  <figure class="wz" data-i="${i}" hidden>
-    <img src="/${esc(a.image)}" alt="Recent posts on @${esc(a.handle)}" width="1096" height="480" loading="lazy" decoding="async">
-    <figcaption><small>${esc(a.category)}</small><strong>${esc(a.name)}</strong>
-      <span class="actions"><a class="btn" href="https://instagram.com/${esc(a.handle)}" target="_blank" rel="noopener">${igIconRaw} Open @${esc(a.handle)}</a><button class="btn btn-ghost wz-close" type="button">Back to the wall</button></span>
-    </figcaption>
-  </figure>`
+    (a, i) => `    <figure class="wz" data-i="${i}" hidden>
+      <img src="/${a.image}" alt="Recent posts from @${esc(a.handle)}" width="1096" height="480">
+      <figcaption><span><small>${esc(a.category)}</small><strong>${esc(a.name)}</strong></span>
+        <span class="actions"><a class="btn btn-sm" href="https://instagram.com/${esc(a.handle)}" target="_blank" rel="noopener">${igIcon} Open @${esc(a.handle)}</a><button class="btn btn-ghost btn-sm wz-close" type="button">Back to the wall</button></span>
+      </figcaption>
+    </figure>`
   )
   .join("\n")}
-</div>
+  </div>
+</section>
 <section class="sec noticeboard" id="faq" aria-labelledby="faq-h">
   <div class="wrap">
-    ${sh("(Noticeboard) FAQ", "Questions people <em>ask.</em>", "faq-h")}
+    ${xHead("(Noticeboard) FAQ", "Questions people <em>ask.</em>", "faq-h", "", "h2")}
     <div class="notes">
-${faqs.map(([q, a], i) => `      <details class="note" style="--r:${[-1.2, 0.8, -0.5, 1.1, -0.9, 0.6, -0.4, 1][i % 8]}deg"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("\n")}
+${faqs.map(([q, a]) => `      <details class="note"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("\n")}
     </div>
   </div>
 </section>
-<section class="end-cta" aria-labelledby="end-h">
-  <div class="end-glow" aria-hidden="true"></div>
-  <div class="wrap end-in">
-    <h2 class="mega end-t" id="end-h">Let's build something that <span class="o">stands out.</span></h2>
-    <div class="actions"><a class="btn" href="/start-project" data-tx>Start a Project</a><a class="btn btn-ghost" href="${wa("Hi NexForge, I'd like to talk about a project.")}" target="_blank" rel="noopener">${waIcon} Chat on WhatsApp</a></div>
-  </div>
-</section>
+${xEnd("Let's build something that <em>stands out.</em>")}
 `,
 });
 
@@ -1005,32 +875,29 @@ ${faqs.map(([q, a], i) => `      <details class="note" style="--r:${[-1.2, 0.8, 
 const start = layout({
   path: "/start-project",
   title: "Start a project | NexForge Studio",
-  description: "Tell NexForge Studio about your website, software, social media or branding project and get a clear quote on WhatsApp.",
+  description: "Tell NexForge Studio about your project. Your brief goes straight to us on WhatsApp, and we reply with next steps and a clear quote.",
   bodyClass: "is-desk",
-  scene: "contact",
-  enter: "lamp",
   module: "desk",
+  scene: "contact",
+  enter: "envelope",
   body: `
 <section class="desk" aria-labelledby="desk-h">
   <div class="desk-lamp" aria-hidden="true"></div>
   <div class="wrap desk-in">
     <div class="desk-side">
-      <p class="sh-k">(Project desk) Start a project</p>
-      <h1 class="sh-t" id="desk-h">Let's build something that <em>stands out.</em></h1>
-      <p class="sh-s">Fill in the brief. It turns into a WhatsApp message to us, ready to send, and we reply with next steps and a clear quote.</p>
-      <div class="desk-guide" aria-hidden="true"><canvas id="desk-gl"></canvas><p class="desk-say"><span></span></p></div>
-      <ul class="end-contacts" role="list">
+      ${xHead("(The project desk) Start a project", "Let's build something <em>that stands out.</em>", "desk-h", "Fill in the brief. It becomes a WhatsApp message to us, and we reply with next steps and a clear quote.")}
+      <div class="desk-guide" aria-hidden="true"><canvas id="desk-gl"></canvas><p class="desk-say"><span>Tell me about your project.</span></p></div>
+      <ul class="desk-contacts" role="list">
         <li><small>WhatsApp</small><a href="${wa()}" target="_blank" rel="noopener">+91 ${site.whatsapp.slice(2, 7)} ${site.whatsapp.slice(7)}</a></li>
         <li><small>Email</small><a href="mailto:${site.email}">${site.email}</a></li>
         <li><small>Instagram</small><a href="https://instagram.com/${site.instagram}" target="_blank" rel="noopener">@${site.instagram}</a></li>
       </ul>
     </div>
     <div class="desk-paper">
-      <p class="paper-k" aria-hidden="true">Project brief · NexForge Studio</p>
-      ${contactForm("", { twoStep: true })}
+      <p class="desk-paper-h" aria-hidden="true">Project brief · NexForge Studio</p>
+      ${briefForm()}
     </div>
   </div>
-  <div class="desk-top" aria-hidden="true"></div>
 </section>
 `,
 });

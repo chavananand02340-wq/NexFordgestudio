@@ -21,8 +21,8 @@ function boot() {
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.35;
   const camera = new PerspectiveCamera(30, 1, 0.1, 40);
-  camera.position.set(0, 1.4, 6.2);
-  camera.lookAt(0, 0.95, 0);
+  camera.position.set(0, 1.25, 5.4);
+  camera.lookAt(0, 0.98, 0);
   const lamp = new SpotLight(0xffe2c8, 0, 12, 0.6, 0.7, 1.3);
   lamp.position.set(1.5, 4.5, 2.5);
   lamp.target.position.set(0, 0.6, 0);
@@ -54,11 +54,11 @@ function boot() {
     sayFor = hold;
   }
 
-  loadCharacter("/models/guide.glb").then((g) => {
+  loadCharacter("/models/host.glb", { scale: 1 }).then((g) => {
     guide = g;
     scene.add(g.root);
-    if (reduce) { g.root.position.set(spotX, 0, 0); g.setBase("Idle", 0); lampOn = 1; }
-    else walking = walkTo(g, new Vector3(-3, 0, 0), new Vector3(spotX, 0, 0), 1.4);
+    if (reduce) { g.root.position.set(spotX, 0, 0); g.setBase("idle", 0); lampOn = 1; }
+    else walking = walkTo(g, new Vector3(-2.6, 0, 0.6), new Vector3(spotX, 0, 0), 1.2);
     g.look.on = true;
     wrap.classList.add("live");
   }).catch(() => {});
@@ -74,11 +74,11 @@ function boot() {
     lampOn = Math.min(1, lampOn + dt * 0.9);
     lamp.intensity = lampOn * 60;
     if (guide) {
-      if (walking && walking.step(dt)) { walking = null; guide.setBase("Idle", 0.4); speak("Tell me about your project.", 3); }
-      if (!walking) turnTo(guide, 0.25, dt, 4);
+      if (walking && walking.step(dt)) { walking = null; guide.wave(1.8); speak("Tell me about your project.", 3); }
+      if (!walking) turnTo(guide, 0.3, dt, 4);
       guide.look.tx = Math.max(-0.6, Math.min(0.6, px * 0.7));
       guide.look.ty = Math.max(-0.3, Math.min(0.3, -py * 0.4));
-      guide.update(dt, t);
+      guide.update(dt);
       blob.position.x = guide.root.position.x;
     }
     if (sayFor > 0) { sayFor -= dt; if (sayFor <= 0 && say) say.classList.remove("on"); }
@@ -88,7 +88,7 @@ function boot() {
   document.addEventListener("visibilitychange", () => { running = !document.hidden; if (running) { last = 0; requestAnimationFrame(frame); } });
 
   window.NFDesk = {
-    celebrate() { if (guide) guide.gesture("ThumbsUp"); speak("Great. Let's make it happen.", 5); },
-    nod() { if (guide) guide.gesture("Yes"); },
+    celebrate() { if (guide) { guide.gesture("agree"); guide.wave(1.6); } speak("Great. Let's make it happen.", 5); },
+    no() { if (guide) guide.gesture("headShake"); speak("Just a couple more details.", 2.5); },
   };
 }
