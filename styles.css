@@ -1455,7 +1455,7 @@ body.is-leaving main, body.is-leaving .foot { transform-origin: 50% 30vh; animat
   .pv-chat em { justify-self: start; font-style: normal; font-size: .6rem; font-weight: 700; letter-spacing: .05em; color: #FF6A3D; }
   .rw-track { grid-auto-columns: 62vw; }
   .studio-scroll { position: relative; order: 5; left: auto; bottom: auto; translate: none; margin: 6px auto 10px; opacity: 1; }
-  .studio-say { left: 12px; top: auto; bottom: 14px; max-width: calc(100% - 150px); white-space: normal; border-radius: 14px; transform: none !important; }
+  .studio-say { left: 12px; top: 12px; bottom: auto; max-width: calc(100% - 24px); white-space: normal; border-radius: 14px; transform: none !important; }
   .skip-intro { right: 12px; bottom: 12px; top: auto; min-height: 40px; padding: 8px 14px; font-size: .76rem; }
 }
 @media (min-width: 760px) and (max-aspect-ratio: 1/1) {

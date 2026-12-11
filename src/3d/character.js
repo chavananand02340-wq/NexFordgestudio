@@ -88,9 +88,45 @@ export async function loadCharacter(url, { shadows = false, scale = 1 } = {}) {
   function smile(v) { smileGoal = v; }
   function lookAtWorld(v) { look.world = v ? v.clone() : null; }
 
+  // ---------- seated pose: an additive layer over the idle clip (legs folded, hands on the keyboard) ----------
+  const SIT = (globalThis.__SIT = globalThis.__SIT || {
+    drop: 0.47,
+    LeftUpLeg: [-1.57, 0, 0], RightUpLeg: [-1.57, 0, 0],
+    LeftLeg: [1.57, 0, 0], RightLeg: [1.57, 0, 0],
+    LeftFoot: [-0.1, 0, 0], RightFoot: [-0.1, 0, 0],
+    LeftArm: [0, 0, 0], RightArm: [0, 0, 0],
+    LeftForeArm: [0, 0, 1.6], RightForeArm: [0, 0, -1.6],
+    Spine: [0.08, 0, 0],
+  });
+  let sitV = 0, sitGoal = 0, typing = 0, armsV = 0, armsGoal = 0;
+  const sq = new Quaternion(), se = new Euler();
+  // v: how seated (0 standing, 1 seated); arms: hands on the keyboard (0 lets a gesture use the arms)
+  function sit(v, arms = v, instant = false) {
+    sitGoal = v; armsGoal = arms; typing = arms ? 1 : 0;
+    if (instant) { sitV = v; armsV = arms; }
+  }
+  function applySit(dt) {
+    sitV += (sitGoal - sitV) * Math.min(1, dt * 4);
+    armsV += (armsGoal - armsV) * Math.min(1, dt * 5);
+    if (Math.abs(sitGoal - sitV) < 0.002) sitV = sitGoal;
+    model.position.y = -SIT.drop * sitV;
+    if (sitV <= 0.001) return;
+    for (const n in SIT) {
+      const b = bones[n], a = SIT[n];
+      if (!b || !Array.isArray(a)) continue;
+      let [x, y, z] = a;
+      const w = /Arm|Hand/.test(n) ? sitV * armsV : sitV;
+      if (w <= 0.001) continue;
+      if (typing && /ForeArm/.test(n)) z += Math.sin(time * 9 + (n[0] === "L" ? 0 : 1.7)) * 0.06 * Math.max(0, Math.sin(time * 1.3)); // little keystrokes
+      se.set(x * w, y * w, z * w);
+      b.quaternion.multiply(sq.setFromEuler(se));
+    }
+  }
+
   function update(dt) {
     time += dt;
     mixer.update(dt);
+    applySit(dt);
 
     // breathing: a slow rise of the chest and shoulders on top of the clip
     const br = Math.sin(time * 1.7);
@@ -151,7 +187,7 @@ export async function loadCharacter(url, { shadows = false, scale = 1 } = {}) {
     model.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
   }
 
-  return { root, model, bones, setBase, gesture, wave, point, smile, lookAtWorld, update, look, headPosition, clips, dispose };
+  return { root, model, bones, setBase, gesture, wave, point, smile, lookAtWorld, update, look, headPosition, clips, dispose, sit, get seated() { return sitV; } };
 }
 
 // Walk a character from one point to another, facing the direction of travel, easing into a stop.

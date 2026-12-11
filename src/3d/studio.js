@@ -8,6 +8,7 @@ import {
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildEnvironment, screenPainter } from "./env.js";
 import { buildPortals, PORTALS } from "./portals.js";
+import { buildDeskSet } from "./deskset.js";
 import { loadCharacter, walkTo, turnTo } from "./character.js";
 import { canvasTex } from "./tex.js";
 
@@ -49,6 +50,10 @@ function boot() {
 
   const E = buildEnvironment({ scene, renderer, lite });
   const P = screenPainter(E.screenCanvas, E.screenTex);
+  // the opening set: him at his desk; the camera dives into his monitor
+  const desk = buildDeskSet({ screenCanvas: E.screenCanvas, aspect: E.SCW / E.SCH });
+  desk.g.visible = false;
+  scene.add(desk.g);
   const portals = buildPortals({ lite });
   portals.forEach((p) => scene.add(p.g));
   const hitList = portals.map((p) => p.hit);
@@ -95,7 +100,7 @@ function boot() {
       pos = [[-1.22, -3.55, 1.0], [1.22, -3.55, 1.0], [-1.72, -0.85, 1.0], [1.72, -0.85, 1.0]]; // back row 01 02, front row 03 04, like the cards below
       // never crop the front rooms: pull back until their plinths fit the width of the stage
       const halfH = Math.tan(MathUtils.degToRad(camera.fov / 2)) * a;
-      const need = 2.3 / halfH; // front plinth edge (1.72 + 0.6) plus a little air
+      const need = 1.75 / halfH; // the front rooms may run off the edges a little; the scene stays close // front plinth edge (1.72 + 0.6) plus a little air
       const dz = wideCam.z - (-0.85), dy = wideCam.y - 0.4;
       const len = Math.hypot(dz, dy);
       if (len < need) { const k = need / len; wideCam.z = -0.85 + dz * k; wideCam.y = 0.4 + dy * k; }
@@ -118,6 +123,7 @@ function boot() {
       p.g.rotation.y = Math.atan2(wideCam.x - pos[i][0], wideCam.z - pos[i][1]) * 0.85;
     });
     hostFace = Math.atan2(wideCam.x - hostSpot.x, wideCam.z - hostSpot.z);
+    desk.g.position.set(hostSpot.x, 0.09, hostSpot.z); desk.g.rotation.y = hostFace; desk.g.updateMatrixWorld(true);
     if (!entering && !returning && phase !== "intro") { camGoal.copy(wideCam); lookGoal.copy(wideLook); if (camIntro >= 1) { camPos.copy(camGoal); camLook.copy(lookGoal); } }
     camera.updateProjectionMatrix();
     if (host && !walking) host.root.position.copy(hostSpot);
@@ -141,7 +147,7 @@ function boot() {
   /* ---------------- State ---------------- */
   let host = null, walking = null, phase = "dark", clock = 0, t = 0;
   let lights = 0, lightsGoal = 0, camIntro = 1;
-  let entering = null, returning = null, onArrive = null, pull = null;
+  let entering = null, returning = null, onArrive = null, pull = null, shot = null;
   let hovered = null;
   const timers = [];
   const at = (sec, fn) => timers.push({ sec, fn, done: false });
@@ -162,7 +168,10 @@ function boot() {
 
   function finishIntro() {
     onArrive = null;
-    pull = null;
+    pull = null; shot = null;
+    desk.g.visible = false;
+    if (host) host.sit(0, 0, true);
+    section.classList.remove("studio-film");
     camGoal.copy(wideCam); lookGoal.copy(wideLook);
     sessionStorage.setItem("nf_intro", "done");
     if (skipBtn) skipBtn.hidden = true;
@@ -192,36 +201,68 @@ function boot() {
     phase = "intro";
     clock = 0;
     camIntro = 1;
-    section.classList.add("studio-intro");
-    const head = hostSpot.clone().add(new Vector3(0, 1.58, 0));
-    const toCam = new Vector3().subVectors(wideCam, hostSpot).setY(0).normalize();
-    const close = head.clone().addScaledVector(toCam, portrait ? 1.6 : 1.45).add(new Vector3(0, 0.04, 0));
-    const closeLook = head.clone().add(new Vector3(0, portrait ? -0.2 : -0.03, 0));
-    camPos.copy(close); camGoal.copy(close); camLook.copy(closeLook); lookGoal.copy(closeLook);
-    lights = 0.55; lightsGoal = 0.7;
+    section.classList.add("studio-intro", "studio-film");
+    // act 1: he is at his desk, building a site; act 2: the camera dives into his monitor;
+    // act 3: the monitor becomes the media wall, and the camera pulls back into the studio
+    desk.restart(); identFrom = -1;
+    desk.g.visible = true;
+    desk.g.updateMatrixWorld(true);
+    const L = (x, y, z) => desk.toWorld(new Vector3(x, y, z));
+    const mc = desk.toWorld(desk.monitor.center);
+    const tanV = Math.tan(MathUtils.degToRad(camera.fov / 2));
+    // fill the frame with a screen; on a phone fit its width instead, so the wordmark is never cut
+    const fill = (w, h) => portrait ? (w / (2 * tanV * camera.aspect)) * 1.04 : Math.min(h / (2 * tanV), w / (2 * tanV * camera.aspect)) * 0.96;
+    const dMon = fill(desk.monitor.w, desk.monitor.h);
+    const monFill = L(0, desk.monitor.center.y, desk.monitor.center.z - dMon);
+    const far = portrait ? 1.3 : 1;
+    const face = L(0, 1.22, 0.02);
+    shot = { t: 0, keys: [
+      { at: 0, pos: L(-0.62 * far, 1.45, 1.2 * far), look: face },
+      { at: 2.9, pos: L(-0.5 * far, 1.42, 1.02 * far), look: face },
+      { at: 3.9, pos: L(-1.7, 1.65, 0.35), look: L(0, 1.15, 0.6) },
+      { at: 4.6, pos: L(0.42, 1.42, -0.5), look: mc },
+      { at: 5.0, pos: L(0.4, 1.3, 0.25), look: mc },
+      { at: 5.7, pos: monFill, look: mc },
+    ] };
+    camPos.copy(shot.keys[0].pos); camLook.copy(face); camGoal.copy(camPos); lookGoal.copy(camLook);
+    lights = 0.42; lightsGoal = 0.42;
+    P.s.power = 0;
     if (host) {
       host.root.visible = true;
       host.root.position.copy(hostSpot);
       host.root.rotation.y = hostFace;
       host.setBase("idle", 0);
+      host.sit(1, 1, true);
       host.look.on = true;
-      host.smile(0.35);
+      host.lookAtWorld(mc);
+      host.smile(0.2);
     }
-    at(0.6, () => { if (host) { host.smile(0.7); host.gesture("wave"); } caption("Hi, welcome to NexForge.", 2.4); });
-    at(2.6, () => {
-      // pull back and reveal the studio
-      lightsGoal = 1;
-      P.s.power = Math.max(P.s.power, 0.02); P.s.sweep = 0;
-      pull = { t: 0, dur: 3.6, from: camPos.clone(), look: camLook.clone() };
+    at(1.1, () => { if (host) { host.lookAtWorld(camera.position.clone()); host.smile(0.7); } });
+    at(1.4, () => { if (host) { host.sit(1, 0); host.gesture("wave"); } caption("Hi, welcome to NexForge.", 1.9); });
+    at(3.1, () => { if (host) { host.sit(1, 1); host.lookAtWorld(mc); host.smile(0.35); } caption("Let me show you what we build.", 2); });
+    at(3.6, () => { P.s.power = 1; P.draw(); });
+    at(4.7, () => { identFrom = clock; });
+    at(5.75, () => {
+      // the cut: from his monitor to the same picture on the media wall, then pull back into the studio
+      desk.g.visible = false;
+      lights = 1; lightsGoal = 1;
+      if (host) { host.sit(0, 0, true); host.lookAtWorld(null); host.smile(0.4); }
+      const sc = new Vector3(); E.screen.getWorldPosition(sc);
+      const pos = sc.clone().add(new Vector3(0, 0, fill(E.SCW, E.SCH)));
+      camPos.copy(pos); camLook.copy(sc); camGoal.copy(pos); lookGoal.copy(sc);
+      shot = null;
+      P.s.sweep = 0;
+      pull = { t: 0, dur: 3.8, from: pos, look: sc };
     });
-    at(4.4, () => { section.classList.add("studio-ready"); });
-    at(5.2, () => { revealPortals(true); });
-    at(6.6, () => {
+    at(7.2, () => { section.classList.add("studio-ready"); });
+    at(7.6, () => { revealPortals(true); });
+    at(9.0, () => {
       if (host) { host.gesture("present"); host.lookAtWorld(portals[3].g.position.clone().setY(1.2)); }
-      caption("Four rooms. Choose where to begin.", 3.2);
+      caption("Four rooms. Choose where to begin.", 3);
     });
-    at(8.6, () => { if (host) host.lookAtWorld(null); finishIntro(); });
+    at(11, () => { if (host) host.lookAtWorld(null); finishIntro(); });
   }
+  let identFrom = -1;
   if (skipBtn) skipBtn.addEventListener("click", () => { finishIntro(); quiet(); });
 
   /* ---------------- Input: hover, click, tap. Never captures the pointer, never blocks scroll ---------------- */
@@ -409,7 +450,20 @@ function boot() {
     const ci = 1 - Math.pow(1 - camIntro, 3);
     const par = reduce || entering || returning || phase !== "ready" ? 0 : 1;
     const speed = entering ? 3.4 : returning ? 1.7 : 2.2;
-    if (pull) {
+    if (desk.g.visible) { if (identFrom >= 0) desk.setIdent(MathUtils.clamp((clock - identFrom) / 0.8, 0, 1)); desk.update(dt); }
+    if (shot) {
+      // a scripted camera move through keyframes, eased segment by segment
+      shot.t += dt;
+      const ks = shot.keys;
+      let i = 0;
+      while (i < ks.length - 2 && shot.t > ks[i + 1].at) i++;
+      const a = ks[i], b = ks[i + 1];
+      const k = MathUtils.smootherstep(MathUtils.clamp((shot.t - a.at) / (b.at - a.at), 0, 1), 0, 1);
+      camPos.lerpVectors(a.pos, b.pos, k);
+      camLook.lerpVectors(a.look, b.look, k);
+      camGoal.copy(camPos); lookGoal.copy(camLook);
+      if (shot.t >= ks[ks.length - 1].at) shot = null;
+    } else if (pull) {
       pull.t += dt;
       const k = MathUtils.smootherstep(Math.min(1, pull.t / pull.dur), 0, 1);
       camPos.lerpVectors(pull.from, wideCam, k);
@@ -546,6 +600,8 @@ function boot() {
     // framing helper for visual QA
     frame(x, y, z, lx, ly, lz) { camGoal.set(x, y, z); lookGoal.set(lx, ly, lz); camPos.copy(camGoal); camLook.copy(lookGoal); viewShift = 0; },
     phase: () => phase,
+    clock: () => clock,
+    host: () => host,
     where(key) {
       const p = portals.find((x) => x.key === key); if (!p) return null;
       const v = new Vector3(0, 1, 0).applyMatrix4(p.g.matrixWorld).project(camera), r = canvas.getBoundingClientRect();
