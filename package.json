@@ -1,11 +1,11 @@
 {
   "name": "nexforge-studio",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "build:3d": "esbuild src/forge.src.js --bundle --minify --format=esm --target=es2020 --outfile=forge.js"
+    "build:3d": "rm -rf 3d && esbuild src/3d/studio.js src/3d/desk.js --bundle --splitting --minify --format=esm --target=es2020 --outdir=3d --chunk-names=chunk-[hash]"
   },
   "engines": {
     "node": ">=18"

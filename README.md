@@ -9,4 +9,6 @@ Static site, no framework. All content is in `data.mjs`.
 
 `npm run build` renders everything into `dist/` (Vercel does this on every push).
 
-- **3D hero:** the scene lives in `src/forge.src.js`. After editing it, run `npm install` then `npm run build:3d` and commit the regenerated `forge.js` (Vercel only runs `npm run build`, so it never needs Three.js installed).
+- **3D studio:** the scenes live in `src/3d/` (`studio.js` for the home studio, `desk.js` for the project desk, `character.js` for the guide). After editing them, run `npm install` then `npm run build:3d` and commit the regenerated `3d/` folder (Vercel only runs `npm run build`, so it never needs Three.js installed).
+- **Guide character:** `models/guide.glb` is "RobotExpressive" by Tomás Laulhé (CC0 1.0, via the three.js examples), recoloured at runtime to the NexForge palette.
+- **Live site screenshots:** the Work showroom loads desktop screenshots of each live project from WordPress mShots (`s0.wp.com`, allowed in the CSP). If one doesn't arrive, the card falls back to the phone screenshot.
